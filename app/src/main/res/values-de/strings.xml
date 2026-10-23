@@ -135,7 +135,7 @@
     <string name="default_reminder">Standard-Erinnerung</string>
     <string name="default_duration">Standarddauer</string>
     <string name="none">Keine</string>
-    <string name="settings_tip">Tipp: Mit zwei Fingern auseinanderziehen zoomt von Monat zu Woche zu Tag. Lange tippen legt einen Termin an.</string>
+    <string name="settings_tip">Tipp: Nach unten wischen geht von Monat zu Woche zu Tag, nach oben zurück – oder mit zwei Fingern zoomen. Lange tippen legt einen Termin an.</string>
 
     <string name="search_hint">Termine suchen</string>
     <string name="clear">Leeren</string>
@@ -154,4 +154,8 @@
     <string name="widget_agenda_desc">Was als Nächstes ansteht</string>
     <string name="widget_no_permission">OpenCal öffnen und Kalenderzugriff erlauben.</string>
     <string name="widget_nothing_upcoming">Nichts geplant</string>
+    <string name="change_view">Ansicht wechseln</string>
+    <string name="gesture_hint">Nach unten wischen zeigt mehr Details, nach oben den Überblick. Seitlich wischen blättert durch die Zeit.</string>
+    <string name="got_it">Verstanden</string>
+    <string name="show_view_bar">Ansichtsleiste unten anzeigen</string>
 </resources>

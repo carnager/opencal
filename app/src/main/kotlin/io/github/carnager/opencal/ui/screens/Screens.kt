@@ -178,6 +178,7 @@ fun SettingsScreen(vm: CalendarViewModel, onClose: () -> Unit) {
                 Choice(stringResource(R.string.theme_dark), settings.theme == ThemeMode.Dark) { vm.updateSettings { it.copy(theme = ThemeMode.Dark) } }
             }
             SwitchRow(stringResource(R.string.dynamic_color), settings.dynamicColor) { v -> vm.updateSettings { it.copy(dynamicColor = v) } }
+            SwitchRow(stringResource(R.string.show_view_bar), settings.showViewBar) { v -> vm.updateSettings { it.copy(showViewBar = v) } }
 
             Section(stringResource(R.string.section_reminders))
             SwitchRow(stringResource(R.string.show_reminders), settings.reminderNotifications) { v ->

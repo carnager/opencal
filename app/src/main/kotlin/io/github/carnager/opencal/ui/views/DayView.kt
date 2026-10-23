@@ -76,13 +76,14 @@ fun DayPager(
     onNewEvent: (LocalDate, LocalTime?) -> Unit,
     onEvent: (EventInstance) -> Unit,
     contentPadding: PaddingValues,
+    headerGesture: Modifier = Modifier,
 ) {
     HorizontalPager(state, beyondViewportPageCount = 1, key = { it }) { page ->
         val day = baseDay.plusDays((page - CENTER_PAGE).toLong())
         val week = vm.weekStartOf(day)
         LaunchedEffect(week) { vm.ensureWeeks(week) }
         val events = vm.weeks[week]?.get((day.toEpochDay() - week.toEpochDay()).toInt()).orEmpty()
-        DayPage(day, events, vm.today, firstDay, onNewEvent, onEvent, Modifier.fillMaxSize().padding(contentPadding))
+        DayPage(day, events, vm.today, firstDay, onNewEvent, onEvent, headerGesture, Modifier.fillMaxSize().padding(contentPadding))
     }
 }
 
@@ -94,13 +95,15 @@ private fun DayPage(
     firstDay: DayOfWeek,
     onNewEvent: (LocalDate, LocalTime?) -> Unit,
     onEvent: (EventInstance) -> Unit,
+    headerGesture: Modifier,
     modifier: Modifier,
 ) {
     val cal = LocalCalColors.current
     val allDay = remember(events) { events.filter { it.allDay || it.multiDay } }
     val timed = remember(events) { events.filter { !it.allDay && !it.multiDay } }
     Column(modifier) {
-        DayHeader(day, today, firstDay)
+        // The timeline scrolls up and down, so here only the header takes the swipe back out to the week.
+        Box(headerGesture) { DayHeader(day, today, firstDay) }
         if (allDay.isNotEmpty()) {
             var expanded by remember(day) { mutableStateOf(false) }
             val shown = if (expanded || allDay.size <= 3) allDay else allDay.take(2)

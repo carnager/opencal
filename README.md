@@ -5,8 +5,10 @@ A fast, readable calendar for Android, built around a week view that fits a phon
 - **Week view as tiles.** Seven days in a 2×4 grid (4×2 in landscape) instead of seven thin columns,
   so titles are readable. Rows grow with the busier of their two days. The eighth tile is the month,
   with the week marked; tapping a date jumps there.
-- **Month, day and agenda views.** Each one swipes endlessly. Pinching out goes month → week → day
-  and pinching in goes back.
+- **Month, day and agenda views.** Swipe sideways to move through time. Swipe down, or pinch out,
+  to go from month to week to day; swipe up, or pinch in, to go back. There's no bottom bar
+  taking up room; the view menu at the top also has the agenda and the settings. The bar can be
+  switched back on in settings.
 - **Uses the phone's own calendar store.** Google, Exchange, and CalDAV through DAVx⁵ all show up
   without an account of its own and without internet access. Local calendars can be created in
   settings.

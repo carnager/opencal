@@ -117,19 +117,24 @@ fun MoreLabel(hidden: Int, style: TextStyle, modifier: Modifier = Modifier) {
 }
 
 /**
- * Pinching out steps into a closer view, pinching in steps back out. Two fingers are taken from
- * the pager below, so a pinch never turns the page as well.
+ * Steps between views. Pinching out, or swiping down, goes into a closer view; pinching in, or
+ * swiping up, goes back out. Only clearly vertical swipes count, so the pager keeps the sideways
+ * ones; once a gesture has fired, the rest of it is taken from the views below so it can't also
+ * tap or turn a page.
  */
-fun Modifier.pinchSteps(onZoomIn: () -> Unit, onZoomOut: () -> Unit): Modifier = this.then(
-    Modifier.pointerInput(Unit) {
+fun Modifier.viewSteps(onZoomIn: () -> Unit, onZoomOut: () -> Unit, vertical: Boolean): Modifier = this.then(
+    Modifier.pointerInput(vertical) {
+        val swipe = 56.dp.toPx()
         awaitEachGesture {
-            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val first = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             var startSpan = 0f
             var fired = false
+            var pinching = false
             do {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 val down = event.changes.filter { it.pressed }
                 if (down.size >= 2) {
+                    pinching = true
                     val span = distance(down[0].position, down[1].position)
                     if (startSpan == 0f) startSpan = span.coerceAtLeast(1f)
                     else if (!fired) {
@@ -138,7 +143,18 @@ fun Modifier.pinchSteps(onZoomIn: () -> Unit, onZoomOut: () -> Unit): Modifier =
                         else if (ratio < 0.77f) { fired = true; onZoomOut() }
                     }
                     event.changes.forEach { it.consume() }
+                } else if (vertical && !pinching && !fired && down.size == 1) {
+                    val change = down[0]
+                    if (change.id == first.id) {
+                        val d = change.position - first.position
+                        // Mostly up or down, and far enough to be meant.
+                        if (kotlin.math.abs(d.y) > swipe && kotlin.math.abs(d.y) > 2f * kotlin.math.abs(d.x)) {
+                            fired = true
+                            if (d.y > 0) onZoomIn() else onZoomOut()
+                        }
+                    }
                 }
+                if (fired) event.changes.forEach { it.consume() }
             } while (event.changes.any { it.pressed })
         }
     }
@@ -147,10 +163,10 @@ fun Modifier.pinchSteps(onZoomIn: () -> Unit, onZoomOut: () -> Unit): Modifier =
 private fun distance(a: Offset, b: Offset) = hypot(a.x - b.x, a.y - b.y)
 
 @Composable
-fun rememberPinch(onZoomIn: () -> Unit, onZoomOut: () -> Unit): Modifier {
+fun rememberViewSteps(onZoomIn: () -> Unit, onZoomOut: () -> Unit, vertical: Boolean): Modifier {
     val zoomIn by rememberUpdatedState(onZoomIn)
     val zoomOut by rememberUpdatedState(onZoomOut)
-    return Modifier.pinchSteps({ zoomIn() }, { zoomOut() })
+    return Modifier.viewSteps({ zoomIn() }, { zoomOut() }, vertical)
 }
 
 /**

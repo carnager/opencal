@@ -144,7 +144,7 @@
     <string name="default_reminder">Default reminder</string>
     <string name="default_duration">Default duration</string>
     <string name="none">None</string>
-    <string name="settings_tip">Tip: spread two fingers to zoom from month to week to day. Long-press to add an event.</string>
+    <string name="settings_tip">Tip: swipe down to go from month to week to day, and up to go back – or pinch. Long-press to add an event.</string>
 
     <!-- Search -->
     <string name="search_hint">Search events</string>
@@ -166,4 +166,8 @@
     <string name="widget_agenda_desc">What\'s coming up</string>
     <string name="widget_no_permission">Open OpenCal to allow calendar access.</string>
     <string name="widget_nothing_upcoming">Nothing coming up</string>
+    <string name="change_view">Change view</string>
+    <string name="gesture_hint">Swipe down for more detail, up for the overview. Swipe sideways to leaf through time.</string>
+    <string name="got_it">Got it</string>
+    <string name="show_view_bar">Show view bar at the bottom</string>
 </resources>

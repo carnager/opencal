@@ -35,6 +35,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CalendarViewDay
 import androidx.compose.material.icons.rounded.CalendarViewMonth
 import androidx.compose.material.icons.rounded.CalendarViewWeek
@@ -43,6 +44,10 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -75,7 +80,7 @@ import io.github.carnager.opencal.data.weekNumber
 import io.github.carnager.opencal.data.weekStart
 import io.github.carnager.opencal.ui.common.CENTER_PAGE
 import io.github.carnager.opencal.ui.common.PAGE_COUNT
-import io.github.carnager.opencal.ui.common.rememberPinch
+import io.github.carnager.opencal.ui.common.rememberViewSteps
 import io.github.carnager.opencal.ui.event.EditorTarget
 import io.github.carnager.opencal.ui.event.EventEditor
 import io.github.carnager.opencal.ui.event.EventSheet
@@ -172,12 +177,20 @@ fun MainScreen(vm: CalendarViewModel) {
                     val d = if (mode == ViewMode.Day) shownDate else if (vm.selectedDate == today) today else vm.selectedDate
                     newEvent(d, null)
                 },
+                onView = vm::setView,
                 onSettings = { overlay = Overlay.Settings },
             )
-            val pinch = rememberPinch(
-                onZoomIn = { if (mode == ViewMode.Month) vm.setView(ViewMode.Week) else if (mode == ViewMode.Week) vm.setView(ViewMode.Day) },
-                onZoomOut = { if (mode == ViewMode.Day) vm.setView(ViewMode.Week) else if (mode == ViewMode.Week) vm.setView(ViewMode.Month) },
-            )
+            val zoomIn = {
+                if (mode == ViewMode.Month) vm.setView(ViewMode.Week) else if (mode == ViewMode.Week) vm.setView(ViewMode.Day)
+                vm.updateSettings { it.copy(gestureHintSeen = true) }
+            }
+            val zoomOut = {
+                if (mode == ViewMode.Day) vm.setView(ViewMode.Week) else if (mode == ViewMode.Week) vm.setView(ViewMode.Month)
+                vm.updateSettings { it.copy(gestureHintSeen = true) }
+            }
+            // Month and week don't scroll up and down, so a vertical swipe is free to change the view there.
+            val gestures = rememberViewSteps(zoomIn, zoomOut, vertical = mode == ViewMode.Month || mode == ViewMode.Week)
+            val dayHeaderGesture = rememberViewSteps(zoomIn, zoomOut, vertical = true)
             AnimatedContent(
                 targetState = mode,
                 transitionSpec = {
@@ -185,18 +198,31 @@ fun MainScreen(vm: CalendarViewModel) {
                     (fadeIn(tween(180)) + scaleIn(tween(220), initialScale = if (inward) 0.94f else 1.06f)) togetherWith
                         (fadeOut(tween(120)) + scaleOut(tween(220), targetScale = if (inward) 1.04f else 0.96f))
                 },
-                modifier = Modifier.weight(1f).then(pinch),
+                modifier = Modifier
+                    .weight(1f)
+                    .then(gestures)
+                    .then(if (settings.showViewBar) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars)),
                 label = "view",
             ) { m ->
                 val pad = PaddingValues(0.dp)
                 when (m) {
                     ViewMode.Month -> MonthPager(vm, settings, monthState, baseMonth, openDay, { newEvent(it, null) }, pad)
                     ViewMode.Week -> WeekPager(vm, settings, weekState, baseWeek, openDay, { newEvent(it, null) }, { sheet = it }, pad)
-                    ViewMode.Day -> DayPager(vm, firstDay, dayState, baseDay, newEvent, { sheet = it }, pad)
+                    ViewMode.Day -> DayPager(vm, firstDay, dayState, baseDay, newEvent, { sheet = it }, pad, dayHeaderGesture)
                     ViewMode.Agenda -> AgendaList(vm, { sheet = it }, PaddingValues(bottom = 16.dp))
                 }
             }
-            ViewBar(mode, onSelect = vm::setView)
+            if (settings.showViewBar) ViewBar(mode, onSelect = vm::setView)
+        }
+
+        AnimatedVisibility(
+            visible = !settings.gestureHintSeen && (mode == ViewMode.Week || mode == ViewMode.Month) &&
+                editor == null && overlay == null && sheet == null,
+            enter = fadeIn() + slideInVertically { it / 2 },
+            exit = fadeOut() + slideOutVertically { it / 2 },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            GestureHint(onDismiss = { vm.updateSettings { it.copy(gestureHintSeen = true) } })
         }
 
         sheet?.let { instance ->
@@ -271,6 +297,7 @@ private fun TopBar(
     onToday: () -> Unit,
     onSearch: () -> Unit,
     onAdd: () -> Unit,
+    onView: (ViewMode) -> Unit,
     onSettings: () -> Unit,
 ) {
     val cal = LocalCalColors.current
@@ -337,7 +364,73 @@ private fun TopBar(
             }
         }
         IconButton(onClick = onAdd) { Icon(Icons.Rounded.Add, stringResource(R.string.new_event)) }
-        IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) }
+        ViewMenu(mode, onView, onSettings)
+    }
+}
+
+private fun iconOf(mode: ViewMode): ImageVector = when (mode) {
+    ViewMode.Month -> Icons.Rounded.CalendarViewMonth
+    ViewMode.Week -> Icons.Rounded.CalendarViewWeek
+    ViewMode.Day -> Icons.Rounded.CalendarViewDay
+    ViewMode.Agenda -> Icons.Rounded.ViewAgenda
+}
+
+@Composable
+private fun labelOf(mode: ViewMode): String = stringResource(
+    when (mode) {
+        ViewMode.Month -> R.string.view_month
+        ViewMode.Week -> R.string.view_week
+        ViewMode.Day -> R.string.view_day
+        ViewMode.Agenda -> R.string.view_agenda
+    }
+)
+
+/** Shows the current view; opens the others, and the settings. */
+@Composable
+private fun ViewMenu(mode: ViewMode, onView: (ViewMode) -> Unit, onSettings: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(iconOf(mode), stringResource(R.string.change_view)) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            for (m in ViewMode.entries) {
+                val current = m == mode
+                DropdownMenuItem(
+                    text = { Text(labelOf(m), fontWeight = if (current) FontWeight.Bold else null) },
+                    leadingIcon = {
+                        Icon(iconOf(m), null, tint = if (current) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+                    },
+                    trailingIcon = if (current) ({ Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary) }) else null,
+                    onClick = { open = false; onView(m) },
+                )
+            }
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.settings)) },
+                leadingIcon = { Icon(Icons.Rounded.Settings, null) },
+                onClick = { open = false; onSettings() },
+            )
+        }
+    }
+}
+
+/** Shown once, until the gestures have been seen or used. */
+@Composable
+private fun GestureHint(onDismiss: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.inverseSurface,
+        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        shape = RoundedCornerShape(16.dp),
+        shadowElevation = 6.dp,
+        modifier = Modifier
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(16.dp),
+    ) {
+        Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.gesture_hint), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.got_it), color = MaterialTheme.colorScheme.inversePrimary)
+            }
+        }
     }
 }
 
