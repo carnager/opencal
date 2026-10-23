@@ -29,6 +29,13 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -122,8 +129,10 @@ fun MoreLabel(hidden: Int, style: TextStyle, modifier: Modifier = Modifier) {
  * ones; once a gesture has fired, the rest of it is taken from the views below so it can't also
  * tap or turn a page.
  */
-fun Modifier.viewSteps(onZoomIn: () -> Unit, onZoomOut: () -> Unit, vertical: Boolean): Modifier = this.then(
-    Modifier.pointerInput(vertical) {
+fun Modifier.viewSteps(onZoomIn: (start: Offset) -> Unit, onZoomOut: () -> Unit, vertical: Boolean): Modifier {
+    // Where the area sits on screen, so a gesture's start can be matched against the day tiles.
+    var origin = Offset.Zero
+    return this.then(Modifier.onGloballyPositioned { origin = it.positionInRoot() }).then(Modifier.pointerInput(vertical) {
         val swipe = 56.dp.toPx()
         awaitEachGesture {
             val first = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -139,7 +148,7 @@ fun Modifier.viewSteps(onZoomIn: () -> Unit, onZoomOut: () -> Unit, vertical: Bo
                     if (startSpan == 0f) startSpan = span.coerceAtLeast(1f)
                     else if (!fired) {
                         val ratio = span / startSpan
-                        if (ratio > 1.3f) { fired = true; onZoomIn() }
+                        if (ratio > 1.3f) { fired = true; onZoomIn(origin + (down[0].position + down[1].position) / 2f) }
                         else if (ratio < 0.77f) { fired = true; onZoomOut() }
                     }
                     event.changes.forEach { it.consume() }
@@ -150,23 +159,47 @@ fun Modifier.viewSteps(onZoomIn: () -> Unit, onZoomOut: () -> Unit, vertical: Bo
                         // Mostly up or down, and far enough to be meant.
                         if (kotlin.math.abs(d.y) > swipe && kotlin.math.abs(d.y) > 2f * kotlin.math.abs(d.x)) {
                             fired = true
-                            if (d.y > 0) onZoomIn() else onZoomOut()
+                            if (d.y > 0) onZoomIn(origin + first.position) else onZoomOut()
                         }
                     }
                 }
                 if (fired) event.changes.forEach { it.consume() }
             } while (event.changes.any { it.pressed })
         }
-    }
-)
+    })
+}
 
 private fun distance(a: Offset, b: Offset) = hypot(a.x - b.x, a.y - b.y)
 
 @Composable
-fun rememberViewSteps(onZoomIn: () -> Unit, onZoomOut: () -> Unit, vertical: Boolean): Modifier {
+fun rememberViewSteps(onZoomIn: (start: Offset) -> Unit, onZoomOut: () -> Unit, vertical: Boolean): Modifier {
     val zoomIn by rememberUpdatedState(onZoomIn)
     val zoomOut by rememberUpdatedState(onZoomOut)
-    return Modifier.viewSteps({ zoomIn() }, { zoomOut() }, vertical)
+    return remember(vertical) { Modifier.viewSteps({ zoomIn(it) }, { zoomOut() }, vertical) }
+}
+
+/**
+ * Where each visible day sits on screen, so a gesture can tell which day it started on. Tiles
+ * register themselves with [dayTarget]; the same day can be on two pages at once (a month's
+ * leading days are the last month's trailing ones), so entries are kept per tile.
+ */
+class DayTargets {
+    private val tiles = HashMap<Any, Pair<LocalDate, Rect>>()
+
+    fun put(tile: Any, day: LocalDate, bounds: Rect) { tiles[tile] = day to bounds }
+    fun remove(tile: Any) { tiles.remove(tile) }
+    fun at(point: Offset): LocalDate? = tiles.values.firstOrNull { it.second.contains(point) }?.first
+}
+
+val LocalDayTargets = staticCompositionLocalOf { DayTargets() }
+
+/** Registers this tile as [day] with the screen's [DayTargets]. */
+@Composable
+fun Modifier.dayTarget(day: LocalDate): Modifier {
+    val targets = LocalDayTargets.current
+    val tile = remember { Any() }
+    DisposableEffect(tile) { onDispose { targets.remove(tile) } }
+    return this.then(Modifier.onGloballyPositioned { targets.put(tile, day, it.boundsInRoot()) })
 }
 
 /**

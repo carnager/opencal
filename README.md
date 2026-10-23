@@ -6,7 +6,8 @@ A fast, readable calendar for Android, built around a week view that fits a phon
   so titles are readable. Rows grow with the busier of their two days. The eighth tile is the month,
   with the week marked; tapping a date jumps there.
 - **Month, day and agenda views.** Swipe sideways to move through time. Swipe down, or pinch out,
-  to go from month to week to day; swipe up, or pinch in, to go back. The day view fits the
+  to go from month to week to day, into the day or week the swipe started on; swipe up, or pinch
+  in, to go back. The day view fits the
   whole day on screen (at least 8 to 20, wider when events need it) instead of scrolling. There's no bottom bar
   taking up room; the view menu at the top also has the agenda and the settings. The bar can be
   switched back on in settings.

@@ -45,6 +45,7 @@ import io.github.carnager.opencal.ui.common.CENTER_PAGE
 import io.github.carnager.opencal.ui.common.EventLine
 import io.github.carnager.opencal.ui.common.FitColumn
 import io.github.carnager.opencal.ui.common.MoreLabel
+import io.github.carnager.opencal.ui.common.dayTarget
 import io.github.carnager.opencal.ui.theme.LocalCalColors
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -164,6 +165,7 @@ private fun DayTile(
     }
     Column(
         modifier
+            .dayTarget(day)
             .clip(RoundedCornerShape(14.dp))
             .background(ground)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)

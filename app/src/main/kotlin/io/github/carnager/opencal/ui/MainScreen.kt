@@ -81,6 +81,10 @@ import io.github.carnager.opencal.data.weekStart
 import io.github.carnager.opencal.ui.common.CENTER_PAGE
 import io.github.carnager.opencal.ui.common.PAGE_COUNT
 import io.github.carnager.opencal.ui.common.rememberViewSteps
+import io.github.carnager.opencal.ui.common.DayTargets
+import io.github.carnager.opencal.ui.common.LocalDayTargets
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import io.github.carnager.opencal.ui.event.EditorTarget
 import io.github.carnager.opencal.ui.event.EventEditor
 import io.github.carnager.opencal.ui.event.EventSheet
@@ -161,8 +165,9 @@ fun MainScreen(vm: CalendarViewModel) {
         ViewMode.Agenda -> vm.selectedDate
     }
 
+    val dayTargets = remember { DayTargets() }
     // A Surface rather than a plain background, so icons get the theme's content colour.
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { Box(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalDayTargets provides dayTargets) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             TopBar(
                 mode = mode,
@@ -180,7 +185,9 @@ fun MainScreen(vm: CalendarViewModel) {
                 onView = vm::setView,
                 onSettings = { overlay = Overlay.Settings },
             )
-            val zoomIn = {
+            val zoomIn = { start: Offset ->
+                // Into the day the gesture started on, when it started on one.
+                dayTargets.at(start)?.let { vm.selectedDate = it }
                 if (mode == ViewMode.Month) vm.setView(ViewMode.Week) else if (mode == ViewMode.Week) vm.setView(ViewMode.Day)
                 vm.updateSettings { it.copy(gestureHintSeen = true) }
             }
@@ -261,7 +268,7 @@ fun MainScreen(vm: CalendarViewModel) {
                 null -> {}
             }
         }
-    } }
+    } } }
 
     if (picking) DatePick(vm.selectedDate, onDismiss = { picking = false }) { vm.selectedDate = it; picking = false }
 }
