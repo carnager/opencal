@@ -1,0 +1,245 @@
+package io.github.carnager.opencal.ui
+
+import android.Manifest
+import android.app.Application
+import android.content.pm.PackageManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.carnager.opencal.data.CalendarInfo
+import io.github.carnager.opencal.data.CalendarRepository
+import io.github.carnager.opencal.data.DeleteScope
+import io.github.carnager.opencal.data.EventDetails
+import io.github.carnager.opencal.data.EventDraft
+import io.github.carnager.opencal.data.EventInstance
+import io.github.carnager.opencal.data.RecurringScope
+import io.github.carnager.opencal.data.Settings
+import io.github.carnager.opencal.data.SettingsStore
+import io.github.carnager.opencal.data.ViewMode
+import io.github.carnager.opencal.data.weekStart
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+/** A week's events, one list per day, in display order. */
+typealias WeekEvents = List<List<EventInstance>>
+
+class CalendarViewModel(app: Application) : AndroidViewModel(app) {
+    private val repo = CalendarRepository(app)
+    private val store = SettingsStore(app)
+
+    val settings: StateFlow<Settings> = store.settings
+
+    private val _calendars = MutableStateFlow<List<CalendarInfo>>(emptyList())
+    val calendars: StateFlow<List<CalendarInfo>> = _calendars.asStateFlow()
+
+    var hasPermission by mutableStateOf(checkPermission())
+        private set
+
+    /** The day every view centres on; moving in one view moves the others with it. */
+    var selectedDate by mutableStateOf(LocalDate.now())
+
+    var viewMode by mutableStateOf(store.settings.value.lastView)
+        private set
+
+    /** Today, kept current across midnight by [refreshToday]. */
+    var today by mutableStateOf(LocalDate.now())
+        private set
+
+    /**
+     * Loaded weeks by their first day. Pages read only their own weeks, and entries are replaced
+     * whole, so an update redraws just the pages whose data changed.
+     */
+    val weeks = mutableStateMapOf<LocalDate, WeekEvents>()
+    private val inFlight = HashSet<LocalDate>()
+    /** Most recently asked-for weeks, newest last; these are reloaded when the store changes. */
+    private val recent = LinkedHashSet<LocalDate>()
+    private var generation = 0
+    private var reloadJob: Job? = null
+
+    init {
+        if (hasPermission) start()
+    }
+
+    private var started = false
+
+    private fun start() {
+        if (started) return
+        started = true
+        loadCalendars()
+        viewModelScope.launch {
+            @OptIn(FlowPreview::class)
+            repo.changes().debounce(250).collect {
+                loadCalendars()
+                reloadAll()
+            }
+        }
+        viewModelScope.launch {
+            // Hidden calendars and the first day of the week change what every page shows.
+            settings.map { it.hiddenCalendars to it.firstDayOfWeek }.distinctUntilChanged().drop(1).collect { (_, _) ->
+                weeks.clear()
+                inFlight.clear()
+                recent.clear()
+                generation++
+            }
+        }
+    }
+
+    fun onPermissionResult() {
+        hasPermission = checkPermission()
+        if (hasPermission) start()
+    }
+
+    fun refreshToday() {
+        val now = LocalDate.now()
+        if (now != today) today = now
+    }
+
+    fun onResume() {
+        refreshToday()
+        val had = hasPermission
+        hasPermission = checkPermission()
+        if (hasPermission && !had) start()
+    }
+
+    fun setView(mode: ViewMode) {
+        viewMode = mode
+        if (mode != ViewMode.Day) store.update { it.copy(lastView = mode) }
+    }
+
+    /** Runs [block] beyond the screen that started it, e.g. a delete after its sheet has closed. */
+    fun launch(block: suspend () -> Unit) {
+        viewModelScope.launch { block() }
+    }
+
+    fun updateSettings(change: (Settings) -> Settings) = store.update(change)
+
+    fun weekStartOf(date: LocalDate): LocalDate = date.weekStart(settings.value.firstDayOfWeek)
+
+    /**
+     * Makes sure [count] weeks from [firstWeek] are loaded, together with a couple either side so
+     * the next swipe finds its page already filled.
+     */
+    fun ensureWeeks(firstWeek: LocalDate, count: Int = 1) {
+        if (!hasPermission) return
+        for (i in 0 until count) touch(firstWeek.plusWeeks(i.toLong()))
+        val wanted = (-2 until count + 2).map { firstWeek.plusWeeks(it.toLong()) }
+        val missing = wanted.filter { it !in weeks && it !in inFlight }
+        if (missing.isEmpty()) return
+        load(missing.first(), missing.last().plusWeeks(1))
+    }
+
+    private fun touch(week: LocalDate) {
+        recent.remove(week)
+        recent.add(week)
+        while (recent.size > MAX_RECENT) {
+            val oldest = recent.first()
+            recent.remove(oldest)
+        }
+    }
+
+    private fun load(from: LocalDate, until: LocalDate, gen: Int = generation) {
+        var w = from
+        val keys = ArrayList<LocalDate>()
+        while (w < until) { keys += w; w = w.plusWeeks(1) }
+        inFlight += keys
+        val hidden = settings.value.hiddenCalendars
+        viewModelScope.launch {
+            val list = runCatching { repo.instances(from, until, hidden) }.getOrDefault(emptyList())
+            if (gen != generation) return@launch
+            val byWeek = distribute(list, from, keys.size)
+            inFlight -= keys.toSet()
+            for ((i, key) in keys.withIndex()) {
+                val next = byWeek[i]
+                if (weeks[key] != next) weeks[key] = next
+            }
+            // Keep memory bounded: drop weeks nobody has looked at lately.
+            if (weeks.size > MAX_RECENT * 2) {
+                weeks.keys.filter { it !in recent && it !in keys }.forEach { weeks.remove(it) }
+            }
+        }
+    }
+
+    private fun distribute(list: List<EventInstance>, from: LocalDate, weekCount: Int): List<WeekEvents> {
+        val days = Array(weekCount * 7) { ArrayList<EventInstance>() }
+        val first = from.toEpochDay()
+        val last = first + days.size - 1
+        for (e in list) {
+            val a = maxOf(e.firstDay.toEpochDay(), first)
+            val b = minOf(e.lastDay.toEpochDay(), last)
+            for (d in a..b) days[(d - first).toInt()] += e
+        }
+        return List(weekCount) { w -> List(7) { d -> days[w * 7 + d] } }
+    }
+
+    /** Reloads every recently seen week after the store changed, keeping the old data on screen meanwhile. */
+    private fun reloadAll() {
+        reloadJob?.cancel()
+        generation++
+        inFlight.clear()
+        val keep = recent.toSortedSet()
+        weeks.keys.filter { it !in keep }.forEach { weeks.remove(it) }
+        if (keep.isEmpty()) return
+        // Load contiguous runs together, one query each.
+        var runStart = keep.first()
+        var prev = runStart
+        for (w in keep.drop(1)) {
+            if (w != prev.plusWeeks(1)) {
+                load(runStart, prev.plusWeeks(1))
+                runStart = w
+            }
+            prev = w
+        }
+        load(runStart, prev.plusWeeks(1))
+    }
+
+    fun loadCalendars() {
+        viewModelScope.launch { _calendars.value = runCatching { repo.calendars() }.getOrDefault(emptyList()) }
+    }
+
+    suspend fun details(eventId: Long): EventDetails? = runCatching { repo.details(eventId) }.getOrNull()
+
+    suspend fun search(query: String): List<EventInstance> {
+        val from = today.minusYears(2)
+        val until = today.plusYears(3)
+        val hidden = settings.value.hiddenCalendars
+        return runCatching { repo.search(query, from, until, hidden) }.getOrDefault(emptyList())
+    }
+
+    suspend fun save(original: EventDetails?, instanceBegin: Long, draft: EventDraft, scope: RecurringScope): Boolean =
+        runCatching {
+            if (original == null) repo.insert(draft) != null
+            else { repo.update(original, instanceBegin, draft, scope); true }
+        }.getOrDefault(false).also {
+            store.update { s -> s.copy(defaultCalendar = draft.calendarId) }
+        }
+
+    suspend fun delete(original: EventDetails, instanceBegin: Long, scope: DeleteScope): Boolean =
+        runCatching { repo.delete(original, instanceBegin, scope); true }.getOrDefault(false)
+
+    suspend fun createLocalCalendar(name: String, color: Int): Long? =
+        runCatching { repo.createLocalCalendar(name, color) }.getOrNull().also { loadCalendars() }
+
+    private fun checkPermission(): Boolean {
+        val ctx = getApplication<Application>()
+        return listOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR).all {
+            ctx.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+
+    private companion object {
+        // Enough for a long agenda scroll; a week is a few small lists.
+        const val MAX_RECENT = 160
+    }
+}

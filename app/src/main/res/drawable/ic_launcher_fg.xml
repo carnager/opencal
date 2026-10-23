@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- The week as two columns of tiles, as the app shows it. -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M33,30h19a3,3 0 0 1 3,3v7a3,3 0 0 1 -3,3h-19a3,3 0 0 1 -3,-3v-7a3,3 0 0 1 3,-3z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M58,30h17a3,3 0 0 1 3,3v7a3,3 0 0 1 -3,3h-17a3,3 0 0 1 -3,-3v-7a3,3 0 0 1 3,-3z" android:fillAlpha="0.85" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M33,46h19a3,3 0 0 1 3,3v7a3,3 0 0 1 -3,3h-19a3,3 0 0 1 -3,-3v-7a3,3 0 0 1 3,-3z" android:fillAlpha="0.85" />
+    <path android:fillColor="#FFFFB74D" android:pathData="M58,46h17a3,3 0 0 1 3,3v7a3,3 0 0 1 -3,3h-17a3,3 0 0 1 -3,-3v-7a3,3 0 0 1 3,-3z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M33,62h19a3,3 0 0 1 3,3v7a3,3 0 0 1 -3,3h-19a3,3 0 0 1 -3,-3v-7a3,3 0 0 1 3,-3z" android:fillAlpha="0.85" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M58,62h17a3,3 0 0 1 3,3v7a3,3 0 0 1 -3,3h-17a3,3 0 0 1 -3,-3v-7a3,3 0 0 1 3,-3z" android:fillAlpha="0.6" />
+</vector>

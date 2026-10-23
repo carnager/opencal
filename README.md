@@ -1,0 +1,39 @@
+# OpenCal
+
+A fast, readable calendar for Android, built around a week view that fits a phone.
+
+- **Week view as tiles.** Seven days in a 2×4 grid (4×2 in landscape) instead of seven thin columns,
+  so titles are readable. Rows grow with the busier of their two days. The eighth tile is the month,
+  with the week marked; tapping a date jumps there.
+- **Month, day and agenda views.** Each one swipes endlessly. Pinching out goes month → week → day
+  and pinching in goes back.
+- **Uses the phone's own calendar store.** Google, Exchange, and CalDAV through DAVx⁵ all show up
+  without an account of its own and without internet access. Local calendars can be created in
+  settings.
+- **Full editing.** All-day and timed events, repeats, several reminders, place and notes. For a
+  recurring event, you can change or delete only that occurrence, that occurrence and all following
+  ones, or the whole series.
+- **Search, dark mode, Material You colours, Manrope as the typeface.**
+
+## Build
+
+```sh
+./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease    # R8-shrunk, ~3 MB; signed with the debug key for now
+```
+
+Requires the Android SDK (compileSdk 37, minSdk 30).
+
+## Notes on the calendar provider
+
+The system calendar provider mishandles recurring events that have no `_sync_id`, which covers local
+events and ones not yet uploaded:
+
+- After an exception is inserted, every occurrence of the series disappears.
+- `EXDATE` is ignored.
+- A series is only re-expanded when an update carries `DTSTART`, `DURATION` and `RRULE` together.
+
+So for such series, "only this occurrence" splits the series around that occurrence. Synced
+series use proper exceptions, which their sync adapter uploads. See `CalendarRepository`.
+
+Manrope is licensed under the SIL Open Font License (see `MANROPE-LICENSE.txt`).
