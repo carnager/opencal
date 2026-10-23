@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="perm_title">Zugriff auf deine Kalender</string>
+    <string name="perm_body">OpenCal zeigt die Kalender, die dein Telefon schon synchronisiert – Google, Exchange, CalDAV. Deine Termine bleiben auf dem Gerät; die App hat keinen Internetzugriff.</string>
+    <string name="perm_grant">Zugriff erlauben</string>
+    <string name="perm_settings">App-Einstellungen öffnen</string>
+
+    <string name="view_month">Monat</string>
+    <string name="view_week">Woche</string>
+    <string name="view_day">Tag</string>
+    <string name="view_agenda">Agenda</string>
+    <string name="calendar_week">Kalenderwoche %d</string>
+    <string name="week_short">KW %d</string>
+    <string name="search">Suchen</string>
+    <string name="new_event">Neuer Termin</string>
+    <string name="settings">Einstellungen</string>
+    <string name="today">Heute</string>
+    <string name="tomorrow">Morgen</string>
+    <string name="yesterday">Gestern</string>
+    <plurals name="in_days">
+        <item quantity="one">in %d Tag</item>
+        <item quantity="other">in %d Tagen</item>
+    </plurals>
+    <plurals name="days_ago">
+        <item quantity="one">vor %d Tag</item>
+        <item quantity="other">vor %d Tagen</item>
+    </plurals>
+    <string name="jump">Springen</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="ok">OK</string>
+    <string name="back">Zurück</string>
+    <string name="more_count">+%d weitere</string>
+    <string name="date_week">%1$s · KW %2$d</string>
+
+    <string name="untitled">(ohne Titel)</string>
+    <string name="all_day">Ganztägig</string>
+    <string name="date_all_day">%s · Ganztägig</string>
+    <string name="all_day_of">Ganztägig · Tag %1$d von %2$d</string>
+    <string name="from_time">ab %s</string>
+    <string name="until_time">bis %s</string>
+    <string name="earlier_events">Frühere Termine</string>
+    <string name="no_events">Keine Termine</string>
+    <string name="edit">Bearbeiten</string>
+    <string name="copy">Kopieren</string>
+    <string name="delete">Löschen</string>
+    <string name="delete_event">Termin löschen?</string>
+    <string name="delete_series">Serientermin löschen</string>
+    <string name="change_series">Serientermin ändern</string>
+    <string name="only_this">Nur diesen Termin</string>
+    <string name="this_and_following">Diesen und alle folgenden</string>
+    <string name="all_in_series">Alle Termine der Serie</string>
+
+    <string name="edit_event">Termin bearbeiten</string>
+    <string name="copy_of_event">Kopie</string>
+    <string name="save">Speichern</string>
+    <string name="close">Schließen</string>
+    <string name="title">Titel</string>
+    <string name="reminder">Erinnerung</string>
+    <string name="add_more">Weitere</string>
+    <string name="remove">Entfernen</string>
+    <string name="place">Ort</string>
+    <string name="notes">Notizen</string>
+    <string name="save_failed">Speichern hat nicht geklappt.</string>
+    <string name="choose_calendar">Kalender wählen</string>
+    <string name="no_writable_calendar">Es gibt noch keinen Kalender, in den Termine geschrieben werden können.</string>
+    <string name="create_local_calendar">Lokalen Kalender anlegen</string>
+    <string name="local_calendar_name">Mein Kalender</string>
+
+    <string name="reminder_at_start">Zum Termin</string>
+    <plurals name="minutes_before">
+        <item quantity="one">%d Min. vorher</item>
+        <item quantity="other">%d Min. vorher</item>
+    </plurals>
+    <plurals name="hours_before">
+        <item quantity="one">%d Stunde vorher</item>
+        <item quantity="other">%d Stunden vorher</item>
+    </plurals>
+    <plurals name="days_before">
+        <item quantity="one">%d Tag vorher</item>
+        <item quantity="other">%d Tage vorher</item>
+    </plurals>
+    <plurals name="weeks_before">
+        <item quantity="one">%d Woche vorher</item>
+        <item quantity="other">%d Wochen vorher</item>
+    </plurals>
+    <string name="minutes_short">%d Min.</string>
+    <string name="hours_short">%d Std.</string>
+
+    <string name="repeat_none">Keine Wiederholung</string>
+    <string name="repeat_daily">Täglich</string>
+    <string name="repeat_weekdays">Werktags (Mo–Fr)</string>
+    <string name="repeat_weekly">Wöchentlich</string>
+    <string name="repeat_biweekly">Alle zwei Wochen</string>
+    <string name="repeat_monthly">Monatlich</string>
+    <string name="repeat_yearly">Jährlich</string>
+    <string name="repeat_other">Wiederholt sich</string>
+    <plurals name="every_days">
+        <item quantity="one">Täglich</item>
+        <item quantity="other">Alle %d Tage</item>
+    </plurals>
+    <plurals name="every_weeks">
+        <item quantity="one">Wöchentlich</item>
+        <item quantity="other">Alle %d Wochen</item>
+    </plurals>
+    <plurals name="every_months">
+        <item quantity="one">Monatlich</item>
+        <item quantity="other">Alle %d Monate</item>
+    </plurals>
+    <plurals name="every_years">
+        <item quantity="one">Jährlich</item>
+        <item quantity="other">Alle %d Jahre</item>
+    </plurals>
+    <string name="repeat_until">%1$s bis %2$s</string>
+    <string name="repeat_count">%1$s, %2$d×</string>
+
+    <string name="section_calendars">Kalender</string>
+    <string name="no_calendars">Keine Kalender gefunden. Konten (Google, CalDAV über DAVx⁵, …) werden in den Android-Einstellungen hinzugefügt.</string>
+    <string name="no_account">Ohne Konto</string>
+    <string name="read_only">Nur lesen</string>
+    <string name="section_week_view">Wochenansicht</string>
+    <string name="layout_columns">Mo–Do links</string>
+    <string name="layout_rows">Zeilenweise</string>
+    <string name="show_week_numbers">Kalenderwochen anzeigen</string>
+    <string name="section_week_starts">Woche beginnt am</string>
+    <string name="automatic">Automatisch</string>
+    <string name="section_appearance">Darstellung</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Hell</string>
+    <string name="theme_dark">Dunkel</string>
+    <string name="dynamic_color">Farben vom Hintergrundbild (Material You)</string>
+    <string name="section_reminders">Erinnerungen</string>
+    <string name="show_reminders">Erinnerungen als Benachrichtigung zeigen</string>
+    <string name="show_reminders_hint">Ausschalten, wenn eine andere Kalender-App sie schon anzeigt – sonst kommt jede doppelt.</string>
+    <string name="section_new_events">Neue Termine</string>
+    <string name="default_reminder">Standard-Erinnerung</string>
+    <string name="default_duration">Standarddauer</string>
+    <string name="none">Keine</string>
+    <string name="settings_tip">Tipp: Mit zwei Fingern auseinanderziehen zoomt von Monat zu Woche zu Tag. Lange tippen legt einen Termin an.</string>
+
+    <string name="search_hint">Termine suchen</string>
+    <string name="clear">Leeren</string>
+    <string name="nothing_found">Nichts gefunden.</string>
+
+    <string name="channel_reminders">Erinnerungen</string>
+    <string name="channel_reminders_desc">Erinnerungen an anstehende Termine</string>
+    <string name="snooze">Schlummern</string>
+    <string name="dismiss">Schließen</string>
+    <string name="map">Karte</string>
+    <string name="day_time">%1$s, %2$s</string>
+
+    <string name="widget_week">Woche</string>
+    <string name="widget_week_desc">Diese Woche als Kacheln</string>
+    <string name="widget_agenda">Agenda</string>
+    <string name="widget_agenda_desc">Was als Nächstes ansteht</string>
+    <string name="widget_no_permission">OpenCal öffnen und Kalenderzugriff erlauben.</string>
+    <string name="widget_nothing_upcoming">Nichts geplant</string>
+</resources>

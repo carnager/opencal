@@ -45,6 +45,11 @@ import io.github.carnager.opencal.ui.theme.LocalCalColors
 import io.github.carnager.opencal.ui.theme.eventFill
 import java.time.LocalDate
 import java.time.YearMonth
+import androidx.compose.ui.res.stringResource
+import io.github.carnager.opencal.R
+import androidx.compose.ui.platform.LocalContext
+import io.github.carnager.opencal.ui.event.timeText
+import io.github.carnager.opencal.ui.event.titleOf
 
 private sealed interface AgendaRow {
     val key: Any
@@ -107,7 +112,7 @@ fun AgendaList(
     LazyColumn(state = list, contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
         item(key = "earlier") {
             TextButton(onClick = { weeksBefore += 8 }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                Text("Frühere Termine")
+                Text(stringResource(R.string.earlier_events))
             }
         }
         items(rows, key = { it.key }, contentType = { it::class }) { row ->
@@ -150,7 +155,7 @@ private fun AgendaDay(day: LocalDate, events: List<EventInstance>, today: LocalD
         Column(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (events.isEmpty()) {
                 Text(
-                    "Keine Termine",
+                    stringResource(R.string.no_events),
                     style = MaterialTheme.typography.bodyMedium,
                     color = cal.muted,
                     modifier = Modifier.padding(vertical = 14.dp, horizontal = 8.dp),
@@ -164,6 +169,7 @@ private fun AgendaDay(day: LocalDate, events: List<EventInstance>, today: LocalD
 @Composable
 private fun AgendaEvent(e: EventInstance, day: LocalDate, onEvent: (EventInstance) -> Unit) {
     val cal = LocalCalColors.current
+    val res = LocalContext.current.resources
     val solid = eventFill(e.color, cal.dark)
     val ground = solid.copy(alpha = if (cal.dark) 0.22f else 0.13f).compositeOver(MaterialTheme.colorScheme.surface)
     Row(
@@ -179,14 +185,14 @@ private fun AgendaEvent(e: EventInstance, day: LocalDate, onEvent: (EventInstanc
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text(
-                e.title.ifEmpty { "(ohne Titel)" },
+                titleOf(res, e),
                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                timeText(e, day) + if (e.location.isNotEmpty()) " · ${e.location}" else "",
+                timeText(res, e, day) + if (e.location.isNotEmpty()) " · ${e.location}" else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -194,14 +200,4 @@ private fun AgendaEvent(e: EventInstance, day: LocalDate, onEvent: (EventInstanc
             )
         }
     }
-}
-
-/** How an occurrence's time reads on [day]: "Ganztägig", "09:00 – 10:30", "bis 14:00", … */
-fun timeText(e: EventInstance, day: LocalDate): String = when {
-    e.allDay && e.multiDay -> "Ganztägig · Tag ${day.toEpochDay() - e.firstDay.toEpochDay() + 1} von ${e.lastDay.toEpochDay() - e.firstDay.toEpochDay() + 1}"
-    e.allDay -> "Ganztägig"
-    e.multiDay && day == e.firstDay -> "ab ${Fmt.minutes(e.startMinute)}"
-    e.multiDay && day == e.lastDay -> "bis ${Fmt.minutes(e.endMinute)}"
-    e.multiDay -> "Ganztägig"
-    else -> "${Fmt.minutes(e.startMinute)} – ${Fmt.minutes(e.endMinute)}"
 }

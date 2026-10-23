@@ -44,6 +44,8 @@ import io.github.carnager.opencal.ui.theme.eventFill
 import io.github.carnager.opencal.ui.theme.onFill
 import java.time.LocalDate
 import kotlin.math.hypot
+import androidx.compose.ui.res.stringResource
+import io.github.carnager.opencal.R
 
 /** Pagers are "endless": they start in the middle of a very long run of pages. */
 const val PAGE_COUNT = 20_000
@@ -169,7 +171,7 @@ fun EventLine(
     val cal = LocalCalColors.current
     val fill = eventFill(e.color, cal.dark)
     val alpha = if (e.declined) 0.5f else 1f
-    val title = e.title.ifEmpty { "(ohne Titel)" }
+    val title = e.title.ifEmpty { stringResource(R.string.untitled) }
     if (e.allDay || e.multiDay) {
         val continuesLeft = e.firstDay < day
         val continuesRight = e.lastDay > day

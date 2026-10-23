@@ -49,6 +49,8 @@ import io.github.carnager.opencal.ui.theme.LocalCalColors
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import androidx.compose.ui.res.stringResource
+import io.github.carnager.opencal.R
 
 /**
  * The week as seven tiles in a grid rather than seven thin columns: every tile is wide enough for
@@ -258,7 +260,7 @@ private fun MonthCell(
             )
             if (weekNumbers) {
                 Text(
-                    "KW ${week.weekNumber(firstDay)}",
+                    stringResource(R.string.week_short, week.weekNumber(firstDay)),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )

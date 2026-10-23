@@ -71,8 +71,8 @@ object Reminders {
     private const val SNOOZE_MINUTES = 10
 
     fun createChannel(context: Context) {
-        val channel = NotificationChannel(CHANNEL, "Erinnerungen", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Erinnerungen an anstehende Termine"
+        val channel = NotificationChannel(CHANNEL, context.getString(R.string.channel_reminders), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = context.getString(R.string.channel_reminders_desc)
         }
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
@@ -136,22 +136,22 @@ object Reminders {
         )
         val builder = android.app.Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(alert.title.ifEmpty { "(ohne Titel)" })
-            .setContentText(whenText(alert))
+            .setContentTitle(alert.title.ifEmpty { context.getString(R.string.untitled) })
+            .setContentText(whenText(context, alert))
             .setCategory(android.app.Notification.CATEGORY_EVENT)
             .setContentIntent(open)
             .setAutoCancel(true)
             .setShowWhen(false)
             .setDeleteIntent(action(context, ACTION_DISMISS, alert, id))
-            .addAction(android.app.Notification.Action.Builder(null, "Schlummern", action(context, ACTION_SNOOZE, alert, id)).build())
-            .addAction(android.app.Notification.Action.Builder(null, "Schließen", action(context, ACTION_DISMISS, alert, id)).build())
+            .addAction(android.app.Notification.Action.Builder(null, context.getString(R.string.snooze), action(context, ACTION_SNOOZE, alert, id)).build())
+            .addAction(android.app.Notification.Action.Builder(null, context.getString(R.string.dismiss), action(context, ACTION_DISMISS, alert, id)).build())
         if (alert.location.isNotEmpty()) {
             val map = PendingIntent.getActivity(
                 context, id,
                 Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(alert.location))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            builder.addAction(android.app.Notification.Action.Builder(null, "Karte", map).build())
+            builder.addAction(android.app.Notification.Action.Builder(null, context.getString(R.string.map), map).build())
         }
         manager.notify(TAG, id, builder.build())
     }
@@ -226,18 +226,18 @@ object Reminders {
         )
     }
 
-    /** "Heute, 09:30 – 10:00 · Raum 3", or "Morgen · Ganztägig". */
-    private fun whenText(a: Alert): String {
+    /** "Today, 09:30 – 10:00 · Room 3", or "Tomorrow, All day". */
+    private fun whenText(context: Context, a: Alert): String {
         val zone = if (a.allDay) ZoneOffset.UTC else ZoneId.systemDefault()
         val start = Instant.ofEpochMilli(a.begin).atZone(zone)
         val end = Instant.ofEpochMilli(a.end).atZone(zone)
         val today = LocalDate.now()
         val day = when (start.toLocalDate()) {
-            today -> "Heute"
-            today.plusDays(1) -> "Morgen"
+            today -> context.getString(R.string.today)
+            today.plusDays(1) -> context.getString(R.string.tomorrow)
             else -> Fmt.weekdayDayMonth.format(start)
         }
-        val time = if (a.allDay) "Ganztägig" else "${Fmt.time.format(start)} – ${Fmt.time.format(end)}"
-        return listOf("$day, $time", a.location).filter { it.isNotEmpty() }.joinToString(" · ")
+        val time = if (a.allDay) context.getString(R.string.all_day) else "${Fmt.time.format(start)} – ${Fmt.time.format(end)}"
+        return listOf(context.getString(R.string.day_time, day, time), a.location).filter { it.isNotEmpty() }.joinToString(" · ")
     }
 }

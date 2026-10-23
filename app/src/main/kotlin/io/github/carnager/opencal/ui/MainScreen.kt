@@ -93,6 +93,8 @@ import java.time.YearMonth
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
+import androidx.compose.ui.res.stringResource
+import io.github.carnager.opencal.R
 
 private enum class Overlay { Settings, Search }
 
@@ -131,6 +133,9 @@ fun MainScreen(vm: CalendarViewModel) {
 
     LaunchedEffect(vm.pendingOpen) {
         vm.pendingOpen?.let { sheet = it; vm.pendingOpen = null }
+    }
+    LaunchedEffect(vm.pendingNew) {
+        vm.pendingNew?.let { editor = EditorTarget.New(it, null); vm.pendingNew = null }
     }
 
     val mode = vm.viewMode
@@ -291,7 +296,7 @@ private fun TopBar(
                         if (end.month == shown.month) Fmt.monthYear.format(shown)
                         else "${Fmt.month.format(shown).take(3)} – ${Fmt.monthShortYear.format(end)}"
                     }
-                    ViewMode.Agenda -> "Agenda"
+                    ViewMode.Agenda -> stringResource(R.string.view_agenda)
                     else -> Fmt.monthYear.format(shown)
                 }
                 Text(
@@ -301,7 +306,7 @@ private fun TopBar(
                     maxLines = 1,
                 )
                 val sub = when (mode) {
-                    ViewMode.Week -> if (weekNumbers) "Kalenderwoche ${shown.weekNumber(firstDay)}" else null
+                    ViewMode.Week -> if (weekNumbers) stringResource(R.string.calendar_week, shown.weekNumber(firstDay)) else null
                     ViewMode.Day -> null
                     else -> null
                 }
@@ -309,7 +314,7 @@ private fun TopBar(
             }
             Icon(Icons.Rounded.KeyboardArrowDown, null, tint = cal.muted, modifier = Modifier.size(20.dp))
         }
-        IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, "Suchen") }
+        IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, stringResource(R.string.search)) }
         // Today, showing today's date, like a tear-off calendar.
         Box(
             Modifier
@@ -331,8 +336,8 @@ private fun TopBar(
                 )
             }
         }
-        IconButton(onClick = onAdd) { Icon(Icons.Rounded.Add, "Neuer Termin") }
-        IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, "Einstellungen") }
+        IconButton(onClick = onAdd) { Icon(Icons.Rounded.Add, stringResource(R.string.new_event)) }
+        IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) }
     }
 }
 
@@ -348,10 +353,10 @@ private fun ViewBar(mode: ViewMode, onSelect: (ViewMode) -> Unit) {
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ViewItem(Icons.Rounded.CalendarViewMonth, "Monat", mode == ViewMode.Month) { onSelect(ViewMode.Month) }
-            ViewItem(Icons.Rounded.CalendarViewWeek, "Woche", mode == ViewMode.Week) { onSelect(ViewMode.Week) }
-            ViewItem(Icons.Rounded.CalendarViewDay, "Tag", mode == ViewMode.Day) { onSelect(ViewMode.Day) }
-            ViewItem(Icons.Rounded.ViewAgenda, "Agenda", mode == ViewMode.Agenda) { onSelect(ViewMode.Agenda) }
+            ViewItem(Icons.Rounded.CalendarViewMonth, stringResource(R.string.view_month), mode == ViewMode.Month) { onSelect(ViewMode.Month) }
+            ViewItem(Icons.Rounded.CalendarViewWeek, stringResource(R.string.view_week), mode == ViewMode.Week) { onSelect(ViewMode.Week) }
+            ViewItem(Icons.Rounded.CalendarViewDay, stringResource(R.string.view_day), mode == ViewMode.Day) { onSelect(ViewMode.Day) }
+            ViewItem(Icons.Rounded.ViewAgenda, stringResource(R.string.view_agenda), mode == ViewMode.Agenda) { onSelect(ViewMode.Agenda) }
         }
     }
 }
@@ -393,9 +398,9 @@ private fun DatePick(initial: LocalDate, onDismiss: () -> Unit, onPick: (LocalDa
         confirmButton = {
             TextButton(onClick = {
                 state.selectedDateMillis?.let { onPick(LocalDate.ofEpochDay(it / 86_400_000L)) } ?: onDismiss()
-            }) { Text("Springen") }
+            }) { Text(stringResource(R.string.jump)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     ) {
         DatePicker(state, showModeToggle = true)
     }

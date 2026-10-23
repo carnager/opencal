@@ -20,6 +20,7 @@ import io.github.carnager.opencal.data.Settings
 import io.github.carnager.opencal.data.SettingsStore
 import io.github.carnager.opencal.data.ViewMode
 import io.github.carnager.opencal.data.weekStart
+import io.github.carnager.opencal.widget.Widgets
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,6 +84,7 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
             repo.changes().debounce(250).collect {
                 loadCalendars()
                 reloadAll()
+                Widgets.updateAllAsync(getApplication())
             }
         }
         viewModelScope.launch {
@@ -94,6 +96,12 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
                 generation++
             }
         }
+        viewModelScope.launch {
+            // Widgets draw from the same settings.
+            settings.map { listOf(it.hiddenCalendars, it.firstDayOfWeek, it.weekLayout, it.weekNumbers) }
+                .distinctUntilChanged().drop(1).collect { Widgets.updateAllAsync(getApplication()) }
+        }
+        Widgets.updateAllAsync(getApplication())
     }
 
     fun onPermissionResult() {
@@ -210,6 +218,9 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
 
     /** An occurrence to open in its sheet, e.g. from a reminder; MainScreen shows it and clears it. */
     var pendingOpen by mutableStateOf<EventInstance?>(null)
+
+    /** A day to start a new event on, e.g. from a widget's +. */
+    var pendingNew by mutableStateOf<LocalDate?>(null)
 
     fun open(eventId: Long, begin: Long) {
         if (!hasPermission) return

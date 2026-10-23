@@ -90,6 +90,9 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneOffset
+import androidx.compose.ui.res.stringResource
+import io.github.carnager.opencal.R
+import androidx.compose.ui.platform.LocalContext
 
 sealed interface EditorTarget {
     data class New(val day: LocalDate, val time: LocalTime?) : EditorTarget
@@ -105,6 +108,7 @@ fun EventEditor(vm: CalendarViewModel, target: EditorTarget, settings: Settings,
     val writable = calendars.filter { it.writable }
     val scope = rememberCoroutineScope()
     val cal = LocalCalColors.current
+    val res = LocalContext.current.resources
 
     val existing = (target as? EditorTarget.Existing)?.details
     val source = when (target) {
@@ -194,19 +198,19 @@ fun EventEditor(vm: CalendarViewModel, target: EditorTarget, settings: Settings,
             val begin = source?.first?.begin ?: 0L
             val ok = vm.save(existing, begin, d, scopeChoice)
             saving = false
-            if (ok) onClose() else error = "Speichern hat nicht geklappt."
+            if (ok) onClose() else error = res.getString(R.string.save_failed)
         }
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).imePadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Schließen") }
+                IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(R.string.close)) }
                 Text(
                     when (target) {
-                        is EditorTarget.Existing -> "Termin bearbeiten"
-                        is EditorTarget.Copy -> "Kopie"
-                        is EditorTarget.New -> "Neuer Termin"
+                        is EditorTarget.Existing -> stringResource(R.string.edit_event)
+                        is EditorTarget.Copy -> stringResource(R.string.copy_of_event)
+                        is EditorTarget.New -> stringResource(R.string.new_event)
                     },
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
@@ -215,7 +219,7 @@ fun EventEditor(vm: CalendarViewModel, target: EditorTarget, settings: Settings,
                     onClick = { if (existing?.rrule != null) askScope = true else save(RecurringScope.All) },
                     enabled = !saving && calendarId != null,
                     modifier = Modifier.padding(end = 8.dp),
-                ) { Text("Speichern") }
+                ) { Text(stringResource(R.string.save)) }
             }
 
             Column(
@@ -230,7 +234,7 @@ fun EventEditor(vm: CalendarViewModel, target: EditorTarget, settings: Settings,
                 PlainField(
                     value = title,
                     onValue = { title = it },
-                    placeholder = "Titel",
+                    placeholder = stringResource(R.string.title),
                     big = true,
                     modifier = Modifier.focusRequester(focus).padding(start = 40.dp),
                 )
@@ -245,7 +249,7 @@ fun EventEditor(vm: CalendarViewModel, target: EditorTarget, settings: Settings,
                 Row(Modifier.fillMaxWidth().clickable { allDay = !allDay }.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Schedule, null, tint = cal.muted)
                     Spacer(Modifier.width(20.dp))
-                    Text("Ganztägig", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.all_day), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     Switch(checked = allDay, onCheckedChange = { allDay = it })
                 }
                 DateTimeRow(
@@ -276,19 +280,19 @@ fun EventEditor(vm: CalendarViewModel, target: EditorTarget, settings: Settings,
                             InputChip(
                                 selected = false,
                                 onClick = { reminders.remove(m) },
-                                label = { Text(reminderLabel(m)) },
-                                trailingIcon = { Icon(Icons.Rounded.Close, "Entfernen", Modifier.size(16.dp)) },
+                                label = { Text(reminderLabel(res, m)) },
+                                trailingIcon = { Icon(Icons.Rounded.Close, stringResource(R.string.remove), Modifier.size(16.dp)) },
                             )
                         }
                         var open by remember { mutableStateOf(false) }
                         Box {
                             TextButton(onClick = { open = true }) {
                                 Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp))
-                                Text(if (reminders.isEmpty()) "Erinnerung" else "Weitere")
+                                Text(stringResource(if (reminders.isEmpty()) R.string.reminder else R.string.add_more))
                             }
                             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                                 for (m in reminderChoices.filter { it !in reminders }) {
-                                    DropdownMenuItem(text = { Text(reminderLabel(m)) }, onClick = { reminders.add(m); open = false })
+                                    DropdownMenuItem(text = { Text(reminderLabel(res, m)) }, onClick = { reminders.add(m); open = false })
                                 }
                             }
                         }
@@ -296,10 +300,10 @@ fun EventEditor(vm: CalendarViewModel, target: EditorTarget, settings: Settings,
                 }
                 Divider()
                 IconLine(Icons.Rounded.Place) {
-                    PlainField(location, { location = it }, "Ort")
+                    PlainField(location, { location = it }, stringResource(R.string.place))
                 }
                 IconLine(Icons.AutoMirrored.Rounded.Notes) {
-                    PlainField(description, { description = it }, "Notizen", singleLine = false)
+                    PlainField(description, { description = it }, stringResource(R.string.notes), singleLine = false)
                 }
                 error?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
@@ -311,15 +315,15 @@ fun EventEditor(vm: CalendarViewModel, target: EditorTarget, settings: Settings,
     if (askScope) {
         AlertDialog(
             onDismissRequest = { askScope = false },
-            title = { Text("Serientermin ändern") },
+            title = { Text(stringResource(R.string.change_series)) },
             text = {
                 Column {
-                    ChoiceRow("Nur diesen Termin") { askScope = false; save(RecurringScope.ThisOnly) }
-                    ChoiceRow("Alle Termine der Serie") { askScope = false; save(RecurringScope.All) }
+                    ChoiceRow(stringResource(R.string.only_this)) { askScope = false; save(RecurringScope.ThisOnly) }
+                    ChoiceRow(stringResource(R.string.all_in_series)) { askScope = false; save(RecurringScope.All) }
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { askScope = false }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { askScope = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -382,7 +386,7 @@ private fun CalendarPicker(calendars: List<CalendarInfo>, selected: Long?, onPic
             }
             Spacer(Modifier.width(20.dp))
             Column {
-                Text(current?.name ?: "Kalender wählen", style = MaterialTheme.typography.bodyLarge)
+                Text(current?.name ?: stringResource(R.string.choose_calendar), style = MaterialTheme.typography.bodyLarge)
                 if (current != null && current.accountName != current.name) {
                     Text(current.accountName, style = MaterialTheme.typography.bodySmall, color = cal.muted)
                 }
@@ -408,14 +412,15 @@ private fun CalendarPicker(calendars: List<CalendarInfo>, selected: Long?, onPic
 @Composable
 private fun NoCalendarHint(vm: CalendarViewModel) {
     val scope = rememberCoroutineScope()
+    val localName = stringResource(R.string.local_calendar_name)
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(
-            "Es gibt noch keinen Kalender, in den Termine geschrieben werden können.",
+            stringResource(R.string.no_writable_calendar),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TextButton(onClick = { scope.launch { vm.createLocalCalendar("Mein Kalender", 0xFF3F7DD8.toInt()) } }) {
-            Text("Lokalen Kalender anlegen")
+        TextButton(onClick = { scope.launch { vm.createLocalCalendar(localName, 0xFF3F7DD8.toInt()) } }) {
+            Text(stringResource(R.string.create_local_calendar))
         }
     }
 }
@@ -457,17 +462,17 @@ private fun DateTimeRow(
                 TextButton(onClick = {
                     state.selectedDateMillis?.let { onDate(LocalDate.ofEpochDay(it / 86_400_000L)) }
                     pickDate = false
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.ok)) }
             },
-            dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { pickDate = false }) { Text(stringResource(R.string.cancel)) } },
         ) { DatePicker(state) }
     }
     if (pickTime) {
         val state = rememberTimePickerState(time.hour, time.minute, is24Hour = Fmt.is24h)
         AlertDialog(
             onDismissRequest = { pickTime = false },
-            confirmButton = { TextButton(onClick = { onTime(LocalTime.of(state.hour, state.minute)); pickTime = false }) { Text("OK") } },
-            dismissButton = { TextButton(onClick = { pickTime = false }) { Text("Abbrechen") } },
+            confirmButton = { TextButton(onClick = { onTime(LocalTime.of(state.hour, state.minute)); pickTime = false }) { Text(stringResource(R.string.ok)) } },
+            dismissButton = { TextButton(onClick = { pickTime = false }) { Text(stringResource(R.string.cancel)) } },
             text = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TimePicker(state) } },
         )
     }
@@ -476,6 +481,7 @@ private fun DateTimeRow(
 @Composable
 private fun RecurrencePicker(choice: Recurrence.Simple?, original: String?, onPick: (Recurrence.Simple) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val res = LocalContext.current.resources
     Box {
         Row(
             Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -484,13 +490,13 @@ private fun RecurrencePicker(choice: Recurrence.Simple?, original: String?, onPi
             Icon(Icons.Rounded.Repeat, null, tint = LocalCalColors.current.muted)
             Spacer(Modifier.width(20.dp))
             Text(
-                choice?.let(::recurrenceLabel) ?: original?.let(::describeRule) ?: "Keine Wiederholung",
+                choice?.let { recurrenceLabel(res, it) } ?: original?.let { describeRule(res, it) } ?: stringResource(R.string.repeat_none),
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for (s in Recurrence.Simple.entries) {
-                DropdownMenuItem(text = { Text(recurrenceLabel(s)) }, onClick = { onPick(s); open = false })
+                DropdownMenuItem(text = { Text(recurrenceLabel(res, s)) }, onClick = { onPick(s); open = false })
             }
         }
     }

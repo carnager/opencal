@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_bg">#FF121316</color>
+    <color name="widget_tile">#FF1F2023</color>
+    <color name="widget_tile_weekend">#FF1A1B1F</color>
+    <color name="widget_tile_today">#FF26355A</color>
+    <color name="widget_text">#FFE4E2E6</color>
+    <color name="widget_muted">#FF9EA1AA</color>
+    <color name="widget_accent">#FFAFC6FF</color>
+</resources>

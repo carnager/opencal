@@ -16,6 +16,10 @@ A fast, readable calendar for Android, built around a week view that fits a phon
 - **Reminders.** The app shows the calendar provider's reminders as notifications, with
   snooze (exactly 10 minutes), dismiss and map buttons; tapping one opens the event. Switch this off
   in settings if another calendar app already shows them.
+- **Widgets.** A week widget, which shows the tiles on the home screen with ‹ › to change week, +
+  for a new event, and a tap on a day to open it. An agenda widget lists what's coming up. Both
+  follow calendar changes and the wallpaper's colours.
+- **English and German.** The language can be set per app in Android's settings.
 - **Search, dark mode, Material You colours, Manrope as the typeface.**
 
 ## Build

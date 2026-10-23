@@ -59,6 +59,10 @@ import kotlinx.coroutines.delay
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
+import androidx.compose.ui.res.stringResource
+import io.github.carnager.opencal.R
+import androidx.compose.ui.platform.LocalContext
+import io.github.carnager.opencal.ui.event.relativeDay
 
 private val HOUR = 60.dp
 private val GUTTER = 48.dp
@@ -112,7 +116,7 @@ private fun DayPage(
                 }
                 if (shown.size < allDay.size) {
                     Text(
-                        "+${allDay.size - shown.size} weitere",
+                        stringResource(R.string.more_count, allDay.size - shown.size),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { expanded = true }.padding(4.dp),
@@ -144,20 +148,12 @@ private fun DayHeader(day: LocalDate, today: LocalDate, firstDay: DayOfWeek) {
         Column(Modifier.weight(1f)) {
             Text(Fmt.weekdayLong(day.dayOfWeek), style = MaterialTheme.typography.titleMedium, color = if (isToday) cal.todayAccent else MaterialTheme.colorScheme.onSurface)
             Text(
-                "${Fmt.dayMonth.format(day)} · KW ${day.weekNumber(firstDay)}",
+                stringResource(R.string.date_week, Fmt.dayMonth.format(day), day.weekNumber(firstDay)),
                 style = MaterialTheme.typography.bodySmall,
                 color = cal.muted,
             )
         }
-        val diff = day.toEpochDay() - today.toEpochDay()
-        val relative = when (diff) {
-            0L -> "Heute"
-            1L -> "Morgen"
-            -1L -> "Gestern"
-            in 2..60 -> "in $diff Tagen"
-            in -60..-2 -> "vor ${-diff} Tagen"
-            else -> null
-        }
+        val relative = relativeDay(LocalContext.current.resources, day, today)
         if (relative != null) {
             Text(relative, style = MaterialTheme.typography.labelMedium, color = cal.muted)
         }
@@ -290,7 +286,7 @@ private fun EventBlock(slot: Slot, width: Dp, modifier: Modifier) {
         Box(Modifier.width(3.5.dp).fillMaxHeight().background(if (e.tentative) solid.copy(alpha = 0.5f) else solid))
         Column(Modifier.padding(horizontal = 6.dp, vertical = 3.dp)) {
             Text(
-                e.title.ifEmpty { "(ohne Titel)" },
+                e.title.ifEmpty { stringResource(R.string.untitled) },
                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold, lineHeight = 16.sp),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = if (minutes >= 60) 2 else 1,

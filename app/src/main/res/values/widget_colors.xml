@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget colours; the launcher resolves these itself, so they follow day and night. -->
+<resources>
+    <color name="widget_bg">#FFF1EFEC</color>
+    <color name="widget_tile">#FFFFFFFF</color>
+    <color name="widget_tile_weekend">#FFF7F5F2</color>
+    <color name="widget_tile_today">#FFDCE5FA</color>
+    <color name="widget_text">#FF1B1C1F</color>
+    <color name="widget_muted">#FF6B6E76</color>
+    <color name="widget_accent">#FF2456A6</color>
+</resources>

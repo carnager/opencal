@@ -63,6 +63,8 @@ import io.github.carnager.opencal.ui.common.ColorDot
 import io.github.carnager.opencal.ui.theme.LocalCalColors
 import io.github.carnager.opencal.ui.theme.eventFill
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import io.github.carnager.opencal.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,6 +83,7 @@ fun EventSheet(
     var confirmDelete by remember { mutableStateOf(false) }
     val cal = LocalCalColors.current
     val context = LocalContext.current
+    val res = context.resources
 
     fun close(after: () -> Unit = {}) {
         scope.launch { state.hide() }.invokeOnCompletion { onDismiss(); after() }
@@ -106,15 +109,15 @@ fun EventSheet(
                 Spacer(Modifier.width(14.dp))
                 SelectionContainer {
                     Text(
-                        instance.title.ifEmpty { "(ohne Titel)" },
+                        titleOf(res, instance),
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
             Spacer(Modifier.height(18.dp))
-            InfoRow(Icons.Rounded.Schedule, whenText(instance))
-            details?.rrule?.let { InfoRow(Icons.Rounded.Repeat, describeRule(it)) }
+            InfoRow(Icons.Rounded.Schedule, whenText(res, instance))
+            details?.rrule?.let { InfoRow(Icons.Rounded.Repeat, describeRule(res, it)) }
             if (instance.location.isNotEmpty()) {
                 InfoRow(Icons.Rounded.Place, instance.location, action = {
                     val uri = Uri.parse("geo:0,0?q=" + Uri.encode(instance.location))
@@ -123,7 +126,7 @@ fun EventSheet(
             }
             details?.let { d ->
                 if (d.reminders.isNotEmpty()) {
-                    InfoRow(Icons.Rounded.Notifications, d.reminders.joinToString(", ") { reminderLabel(it) })
+                    InfoRow(Icons.Rounded.Notifications, d.reminders.joinToString(", ") { reminderLabel(res, it) })
                 }
                 if (d.attendees.isNotEmpty()) {
                     val shown = d.attendees.take(8).joinToString("\n") { a ->
@@ -135,7 +138,7 @@ fun EventSheet(
                             else -> ""
                         }
                         name + status
-                    } + if (d.attendees.size > 8) "\n+${d.attendees.size - 8} weitere" else ""
+                    } + if (d.attendees.size > 8) "\n" + res.getString(R.string.more_count, d.attendees.size - 8) else ""
                     InfoRow(Icons.Rounded.People, shown)
                 }
                 if (d.description.isNotBlank()) {
@@ -158,16 +161,16 @@ fun EventSheet(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (writable) {
                     FilledTonalButton(onClick = { details?.let { d -> close { onEdit(d) } } }, enabled = details != null) {
-                        Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Bearbeiten")
+                        Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.edit))
                     }
                 }
                 OutlinedButton(onClick = { details?.let { d -> close { onDuplicate(d) } } }, enabled = details != null) {
-                    Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Kopieren")
+                    Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.copy))
                 }
                 if (writable) {
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = { confirmDelete = true }, enabled = details != null) {
-                        Icon(Icons.Rounded.Delete, "Löschen", tint = MaterialTheme.colorScheme.error)
+                        Icon(Icons.Rounded.Delete, stringResource(R.string.delete), tint = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -216,24 +219,24 @@ private fun DeleteDialog(recurring: Boolean, onDismiss: () -> Unit, onDelete: (D
     if (!recurring) {
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Termin löschen?") },
-            confirmButton = { TextButton(onClick = { onDelete(DeleteScope.All) }) { Text("Löschen") } },
-            dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+            title = { Text(stringResource(R.string.delete_event)) },
+            confirmButton = { TextButton(onClick = { onDelete(DeleteScope.All) }) { Text(stringResource(R.string.delete)) } },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
         )
         return
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Serientermin löschen") },
+        title = { Text(stringResource(R.string.delete_series)) },
         text = {
             Column {
-                ChoiceRow("Nur diesen Termin") { onDelete(DeleteScope.ThisOnly) }
-                ChoiceRow("Diesen und alle folgenden") { onDelete(DeleteScope.ThisAndFollowing) }
-                ChoiceRow("Alle Termine der Serie") { onDelete(DeleteScope.All) }
+                ChoiceRow(stringResource(R.string.only_this)) { onDelete(DeleteScope.ThisOnly) }
+                ChoiceRow(stringResource(R.string.this_and_following)) { onDelete(DeleteScope.ThisAndFollowing) }
+                ChoiceRow(stringResource(R.string.all_in_series)) { onDelete(DeleteScope.All) }
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -249,15 +252,4 @@ fun ChoiceRow(label: String, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 14.dp),
     )
-}
-
-/** "Freitag, 23. Oktober · 09:00 – 10:30", or the day range for longer events. */
-fun whenText(e: EventInstance): String {
-    val first = Fmt.weekdayDayMonth.format(e.firstDay)
-    return when {
-        e.allDay && !e.multiDay -> "$first · Ganztägig"
-        e.allDay -> "${Fmt.weekdayDayMonth.format(e.firstDay)} – ${Fmt.weekdayDayMonth.format(e.lastDay)}"
-        e.multiDay -> "$first, ${Fmt.minutes(e.startMinute)} –\n${Fmt.weekdayDayMonth.format(e.lastDay)}, ${Fmt.minutes(e.endMinute)}"
-        else -> "$first\n${Fmt.minutes(e.startMinute)} – ${Fmt.minutes(e.endMinute)}"
-    }
 }
