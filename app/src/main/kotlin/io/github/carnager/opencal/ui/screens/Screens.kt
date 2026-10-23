@@ -175,6 +175,17 @@ fun SettingsScreen(vm: CalendarViewModel, onClose: () -> Unit) {
             }
             SwitchRow("Farben vom Hintergrundbild (Material You)", settings.dynamicColor) { v -> vm.updateSettings { it.copy(dynamicColor = v) } }
 
+            Section("Erinnerungen")
+            SwitchRow("Erinnerungen als Benachrichtigung zeigen", settings.reminderNotifications) { v ->
+                vm.updateSettings { it.copy(reminderNotifications = v) }
+            }
+            Text(
+                "Ausschalten, wenn eine andere Kalender-App sie schon anzeigt – sonst kommt jede doppelt.",
+                style = MaterialTheme.typography.bodySmall,
+                color = cal.muted,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+
             Section("Neue Termine")
             Text("Standard-Erinnerung", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 20.dp))
             ChipRow {

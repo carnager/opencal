@@ -34,6 +34,8 @@ data class Settings(
     val defaultDurationMinutes: Int = 60,
     val defaultCalendar: Long? = null,
     val lastView: ViewMode = ViewMode.Week,
+    /** Off when another calendar app already shows the reminders, to avoid getting each twice. */
+    val reminderNotifications: Boolean = true,
 ) {
     val firstDayOfWeek: DayOfWeek
         get() = firstDayOfWeekOverride ?: WeekFields.of(Locale.getDefault()).firstDayOfWeek
@@ -59,6 +61,7 @@ class SettingsStore(context: Context) {
             putInt("defaultDuration", next.defaultDurationMinutes)
             putLong("defaultCalendar", next.defaultCalendar ?: -1)
             putString("lastView", next.lastView.name)
+            putBoolean("reminderNotifications", next.reminderNotifications)
         }.apply()
     }
 
@@ -75,6 +78,7 @@ class SettingsStore(context: Context) {
             defaultDurationMinutes = prefs.getInt("defaultDuration", d.defaultDurationMinutes),
             defaultCalendar = prefs.getLong("defaultCalendar", -1).takeIf { it >= 0 },
             lastView = enumOr(prefs.getString("lastView", null), d.lastView),
+            reminderNotifications = prefs.getBoolean("reminderNotifications", d.reminderNotifications),
         )
     }
 

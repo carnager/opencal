@@ -129,6 +129,10 @@ fun MainScreen(vm: CalendarViewModel) {
         vm.selectedDate = baseDay.plusDays((page - CENTER_PAGE).toLong())
     }
 
+    LaunchedEffect(vm.pendingOpen) {
+        vm.pendingOpen?.let { sheet = it; vm.pendingOpen = null }
+    }
+
     val mode = vm.viewMode
     BackHandler(enabled = mode == ViewMode.Day && editor == null && overlay == null && sheet == null) {
         vm.setView(settings.lastView.takeIf { it != ViewMode.Day } ?: ViewMode.Week)

@@ -13,6 +13,9 @@ A fast, readable calendar for Android, built around a week view that fits a phon
 - **Full editing.** All-day and timed events, repeats, several reminders, place and notes. For a
   recurring event, you can change or delete only that occurrence, that occurrence and all following
   ones, or the whole series.
+- **Reminders.** The app shows the calendar provider's reminders as notifications, with
+  snooze (exactly 10 minutes), dismiss and map buttons; tapping one opens the event. Switch this off
+  in settings if another calendar app already shows them.
 - **Search, dark mode, Material You colours, Manrope as the typeface.**
 
 ## Build

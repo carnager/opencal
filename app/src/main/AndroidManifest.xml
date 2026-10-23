@@ -3,6 +3,10 @@
 
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Exact snooze times. Calendar apps may use USE_EXACT_ALARM; Android 12 only knows the other one. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 
     <application
         android:allowBackup="true"
@@ -22,5 +26,19 @@
                 <category android:name="android.intent.category.APP_CALENDAR" />
             </intent-filter>
         </activity>
+
+        <!-- The calendar provider's "a reminder is due" broadcast. -->
+        <receiver
+            android:name=".notify.ReminderReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.EVENT_REMINDER" />
+                <data android:scheme="content" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".notify.ReminderActions"
+            android:exported="false" />
     </application>
 </manifest>

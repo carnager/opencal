@@ -208,6 +208,21 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { _calendars.value = runCatching { repo.calendars() }.getOrDefault(emptyList()) }
     }
 
+    /** An occurrence to open in its sheet, e.g. from a reminder; MainScreen shows it and clears it. */
+    var pendingOpen by mutableStateOf<EventInstance?>(null)
+
+    fun open(eventId: Long, begin: Long) {
+        if (!hasPermission) return
+        viewModelScope.launch {
+            val day = java.time.Instant.ofEpochMilli(begin).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+            val found = runCatching { repo.instances(day.minusDays(1), day.plusDays(2), emptySet()) }.getOrDefault(emptyList())
+                .firstOrNull { it.eventId == eventId && it.begin == begin }
+                ?: return@launch
+            selectedDate = found.firstDay
+            pendingOpen = found
+        }
+    }
+
     suspend fun details(eventId: Long): EventDetails? = runCatching { repo.details(eventId) }.getOrNull()
 
     suspend fun search(query: String): List<EventInstance> {
