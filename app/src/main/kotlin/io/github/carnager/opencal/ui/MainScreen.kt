@@ -188,9 +188,8 @@ fun MainScreen(vm: CalendarViewModel) {
                 if (mode == ViewMode.Day) vm.setView(ViewMode.Week) else if (mode == ViewMode.Week) vm.setView(ViewMode.Month)
                 vm.updateSettings { it.copy(gestureHintSeen = true) }
             }
-            // Month and week don't scroll up and down, so a vertical swipe is free to change the view there.
-            val gestures = rememberViewSteps(zoomIn, zoomOut, vertical = mode == ViewMode.Month || mode == ViewMode.Week)
-            val dayHeaderGesture = rememberViewSteps(zoomIn, zoomOut, vertical = true)
+            // Month, week and day don't scroll up and down, so a vertical swipe is free to change the view.
+            val gestures = rememberViewSteps(zoomIn, zoomOut, vertical = mode != ViewMode.Agenda)
             AnimatedContent(
                 targetState = mode,
                 transitionSpec = {
@@ -208,7 +207,7 @@ fun MainScreen(vm: CalendarViewModel) {
                 when (m) {
                     ViewMode.Month -> MonthPager(vm, settings, monthState, baseMonth, openDay, { newEvent(it, null) }, pad)
                     ViewMode.Week -> WeekPager(vm, settings, weekState, baseWeek, openDay, { newEvent(it, null) }, { sheet = it }, pad)
-                    ViewMode.Day -> DayPager(vm, firstDay, dayState, baseDay, newEvent, { sheet = it }, pad, dayHeaderGesture)
+                    ViewMode.Day -> DayPager(vm, firstDay, dayState, baseDay, newEvent, { sheet = it }, pad)
                     ViewMode.Agenda -> AgendaList(vm, { sheet = it }, PaddingValues(bottom = 16.dp))
                 }
             }
