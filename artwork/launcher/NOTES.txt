@@ -1,0 +1,34 @@
+OpenCal launcher artwork
+
+Created with the built-in image_gen tool, then redrawn as native Android VectorDrawable paths for clean edges and reliable transparency. The generated monochrome attempt had artifacts and was discarded; opencal-monochrome.svg and ic_launcher_monochrome.xml are the final monochrome assets.
+
+Color generation prompt:
+Use case: logo-brand
+Asset type: Android adaptive launcher icon foreground for OpenCal, a clean modern calendar app.
+Primary request: Design one exceptionally polished, minimal flat calendar symbol with a distinctive open lower-right page corner. A friendly rounded calendar page in rich midnight blue #1F4E79, two short rounded binding tabs at the top, a warm amber #FFB74D folded lower-right page accent, and a few large simple negative-space date cells. Make the calendar silhouette immediately recognizable and visually balanced at tiny launcher sizes. Explore a subtle O/C identity through the open page shape without using letters.
+Style: precise vector-like geometry, contemporary Material expressive softness, confident thick shapes, flat solid fills, crisp edges. Restrained, premium, not childish.
+Composition: single isolated symbol centered on a square transparent canvas, occupying about 52 percent of the full canvas width and height. Generous fully transparent margins on all sides for Android adaptive cropping.
+Constraints: genuine transparent background; no surrounding app tile, no outer circular mask, no text, no numerals, no mockup, no presentation board, no gradients, no lighting, no shadows, no textures. Deliver the actual icon artwork only.
+
+Monochrome exploration prompt:
+Use case: identity-preserve
+Asset type: Android monochrome themed launcher foreground.
+Edit the calendar logo from the preceding generated image. Keep exactly its geometry, scale, position, two binding tabs, five rounded-square transparent date cutouts, and overall silhouette. Change all blue shapes to pure white, change the amber folded corner to pure white, and introduce a narrow transparent curved seam separating the folded corner from the page so the fold remains legible in a single color. All filled shapes must be solid opaque pure white with no shading. Preserve the genuinely transparent canvas and transparent cutouts. No background, no tile, no text, no shadows. This is an alpha-mask asset, not a grayscale color image.
+
+Final assets:
+- opencal-foreground.svg: transparent color layer on a 108 x 108 canvas.
+- opencal-monochrome.svg: opaque white ink with transparent cutouts and fold seam.
+- foreground.png and monochrome.png: 432 x 432 exports of those layers.
+- preview.svg and preview.png: simulated launcher masks and sample themed colors, rendered from the production vector geometry.
+- generated-concept.png: original color concept, retained for provenance.
+
+Production resources:
+app/src/main/res/drawable/ic_launcher_fg.xml
+app/src/main/res/drawable/ic_launcher_monochrome.xml
+app/src/main/res/mipmap-anydpi/ic_launcher.xml
+Background: #FFF4DF; foreground: #1F4E79; fold: #FFB74D.
+The icon art occupies 54 x 54 dp, centered on a 108 x 108 dp canvas. Foreground and monochrome layers have no baked-in launcher mask or outer shadow. The launcher supplies themed colors and shape. minSdk 30 means pre-adaptive legacy bitmaps are unnecessary.
+
+Android reference:
+https://developer.android.com/develop/ui/compose/system/icon_design_adaptive
+

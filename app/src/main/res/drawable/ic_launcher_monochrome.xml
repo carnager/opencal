@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Opaque single-color alpha mask with transparent date cells and fold seam. -->
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+        android:pathData="M35.5,34 C30.6,34.7 27,38.8 27,44 V71 C27,76.5 31.5,81 37,81 H60 Q62,81 62,78.5 V71 C62,65.5 66.5,61 72,61 H78.5 Q81,61 81,59 V44 C81,38.8 77.4,34.7 72.5,34 V37.5 C72.5,41.5 70.5,44 67,44 C63.5,44 61.5,41.5 61.5,37.5 V34 H46.5 V37.5 C46.5,41.5 44.5,44 41,44 C37.5,44 35.5,41.5 35.5,37.5 Z M37.5,49 H42.5 Q45,49 45,51.5 V56.5 Q45,59 42.5,59 H37.5 Q35,59 35,56.5 V51.5 Q35,49 37.5,49 Z M51.5,49 H56.5 Q59,49 59,51.5 V56.5 Q59,59 56.5,59 H51.5 Q49,59 49,56.5 V51.5 Q49,49 51.5,49 Z M65.5,49 H70.5 Q73,49 73,51.5 V56.5 Q73,59 70.5,59 H65.5 Q63,59 63,56.5 V51.5 Q63,49 65.5,49 Z M37.5,63 H42.5 Q45,63 45,65.5 V70.5 Q45,73 42.5,73 H37.5 Q35,73 35,70.5 V65.5 Q35,63 37.5,63 Z M51.5,63 H56.5 Q59,63 59,65.5 V70.5 Q59,73 56.5,73 H51.5 Q49,73 49,70.5 V65.5 Q49,63 51.5,63 Z" />
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+        android:pathData="M41,27 C43,27 44.5,28.6 44.5,30.5 V37.5 C44.5,40.1 43.3,42 41,42 C38.7,42 37.5,40.1 37.5,37.5 V30.5 C37.5,28.6 39,27 41,27 Z M67,27 C69,27 70.5,28.6 70.5,30.5 V37.5 C70.5,40.1 69.3,42 67,42 C64.7,42 63.5,40.1 63.5,37.5 V30.5 C63.5,28.6 65,27 67,27 Z" />
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+        android:pathData="M64,80 V71 C64,66.6 67.6,63 72,63 H80 Q79.7,64.3 78.5,65.5 L65.5,78.5 Q64.8,79.3 64,80 Z" />
+</vector>
