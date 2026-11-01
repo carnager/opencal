@@ -53,5 +53,7 @@ dependencies {
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     // QR codes for calendar feeds, scanned by Play services: no camera permission, no camera code here.
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    // The scanner brings fragment 1.0, too old for the activity-result API the app uses.
+    implementation("androidx.fragment:fragment:1.9.1")
     testImplementation("junit:junit:4.13.2")
 }
