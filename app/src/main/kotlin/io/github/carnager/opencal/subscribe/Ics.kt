@@ -25,6 +25,8 @@ data class IcsEvent(
     val recurrenceId: Long?,
     val cancelled: Boolean,
     val transparent: Boolean,
+    /** The event's own alarms (VALARM), as minutes before its start; negative ones come after it. */
+    val alarms: List<Int> = emptyList(),
 )
 
 data class IcsCalendar(val name: String?, val color: Int?, val events: List<IcsEvent>)
@@ -43,22 +45,26 @@ object Ics {
         // Only properties directly inside a VEVENT count; alarms and time zones nest their own.
         val stack = ArrayList<String>()
         var props: MutableList<Prop>? = null
+        var triggers: MutableList<Prop>? = null
         for (line in lines) {
             val p = parseLine(line) ?: continue
             when (p.name) {
                 "BEGIN" -> {
                     stack += p.value.uppercase()
-                    if (p.value.equals("VEVENT", true)) props = ArrayList()
+                    if (p.value.equals("VEVENT", true)) { props = ArrayList(); triggers = ArrayList() }
                 }
                 "END" -> {
                     if (p.value.equals("VEVENT", true)) {
-                        props?.let { runCatching { toEvent(it, defaultZone) }.getOrNull()?.let(events::add) }
+                        props?.let { runCatching { toEvent(it, triggers.orEmpty(), defaultZone) }.getOrNull()?.let(events::add) }
                         props = null
+                        triggers = null
                     }
                     if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
                 }
                 else -> when {
                     stack.lastOrNull() == "VEVENT" -> props?.add(p)
+                    // An alarm inside an event; only its trigger matters here.
+                    stack.lastOrNull() == "VALARM" && p.name == "TRIGGER" -> triggers?.add(p)
                     stack.lastOrNull() == "VCALENDAR" -> when (p.name) {
                         "X-WR-CALNAME", "NAME" -> calName = unescape(p.value).trim().ifEmpty { null }
                         "X-WR-TIMEZONE" -> zoneOf(p.value)?.let { defaultZone = it }
@@ -128,7 +134,7 @@ object Ics {
         return out.toString()
     }
 
-    private fun toEvent(props: List<Prop>, defaultZone: ZoneId): IcsEvent? {
+    private fun toEvent(props: List<Prop>, triggers: List<Prop>, defaultZone: ZoneId): IcsEvent? {
         fun one(name: String) = props.firstOrNull { it.name == name }
         val startProp = one("DTSTART") ?: return null
         val start = timeOf(startProp, defaultZone) ?: return null
@@ -161,7 +167,19 @@ object Ics {
             recurrenceId = recurrenceId,
             cancelled = one("STATUS")?.value.equals("CANCELLED", true),
             transparent = one("TRANSP")?.value.equals("TRANSPARENT", true),
+            alarms = triggers.mapNotNull { alarmMinutes(it, start.millis, maxOf(endMillis, start.millis), defaultZone) }.distinct(),
         )
+    }
+
+    /** A TRIGGER as minutes before the start: relative to the start (the default) or the end, or absolute. */
+    private fun alarmMinutes(p: Prop, start: Long, end: Long, defaultZone: ZoneId): Int? {
+        val at = if (p.params["VALUE"].equals("DATE-TIME", true)) {
+            timeOf(p, defaultZone)?.millis ?: return null
+        } else {
+            val offset = durationOf(p.value) ?: return null
+            (if (p.params["RELATED"].equals("END", true)) end else start) + offset.toMillis()
+        }
+        return ((start - at) / 60_000L).toInt()
     }
 
     private class Time(val millis: Long, val allDay: Boolean, val zone: ZoneId)

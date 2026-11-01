@@ -186,4 +186,12 @@
     <string name="delete_calendar_title">„%s“ löschen?</string>
     <string name="delete_calendar_text">Der Kalender und alle seine Termine werden gelöscht. Das lässt sich nicht rückgängig machen.</string>
     <string name="synced_now">Gerade aktualisiert</string>
+    <string name="reminders_for">Erinnerungen für „%s“</string>
+    <string name="feed_reminder_none">Keine Erinnerungen</string>
+    <string name="feed_reminder_feed">Wie im Kalender hinterlegt</string>
+    <string name="feed_reminder_day_before">Am Vortag um %s</string>
+    <string name="feed_reminder_same_day">Am Tag um %s</string>
+    <string name="feed_reminder_hint">Gilt für alle Termine dieses Abos. „Am Tag“ entfällt bei Terminen, die an dem Tag früher beginnen.</string>
+    <string name="change_time">Uhrzeit ändern</string>
+    <string name="apply">Übernehmen</string>
 </resources>

@@ -27,6 +27,7 @@ data class Subscription(
     val color: Int,
     val lastSync: Long?,
     val error: String?,
+    val reminder: FeedReminder = FeedReminder.DEFAULT,
 )
 
 sealed interface SyncResult {
@@ -46,7 +47,7 @@ class Subscriptions(context: Context) {
     suspend fun list(): List<Subscription> = withContext(Dispatchers.IO) {
         val projection = arrayOf(
             Calendars._ID, Calendars.CALENDAR_DISPLAY_NAME, Calendars.CAL_SYNC1, Calendars.CALENDAR_COLOR,
-            Calendars.CAL_SYNC4, Calendars.CAL_SYNC5,
+            Calendars.CAL_SYNC4, Calendars.CAL_SYNC5, Calendars.CAL_SYNC7,
         )
         resolver.query(Calendars.CONTENT_URI, projection, OURS + " AND ${Calendars.CAL_SYNC1} IS NOT NULL", OURS_ARGS, null)?.use { c ->
             buildList {
@@ -58,6 +59,7 @@ class Subscriptions(context: Context) {
                         color = c.getInt(3),
                         lastSync = c.getString(4)?.toLongOrNull(),
                         error = c.getString(5)?.ifEmpty { null },
+                        reminder = FeedReminder.decode(c.getString(6)),
                     )
                 )
             }
@@ -65,7 +67,9 @@ class Subscriptions(context: Context) {
     }
 
     /** Adds a feed and loads it once; on failure nothing is left behind. */
-    suspend fun subscribe(rawUrl: String, name: String?, color: Int): Result<Pair<Long, Int>> = withContext(Dispatchers.IO) {
+    suspend fun subscribe(
+        rawUrl: String, name: String?, color: Int, reminder: FeedReminder = FeedReminder.DEFAULT,
+    ): Result<Pair<Long, Int>> = withContext(Dispatchers.IO) {
         var url = normalize(rawUrl) ?: return@withContext Result.failure(IOException("invalid"))
         val download = runCatching { fetch(url, null, null) }.getOrElse { first ->
             // webcal:// doesn't say whether the server speaks https; some only speak http.
@@ -91,16 +95,30 @@ class Subscriptions(context: Context) {
             put(Calendars.SYNC_EVENTS, 1)
             put(Calendars.CALENDAR_TIME_ZONE, ZoneId.systemDefault().id)
             put(Calendars.CAL_SYNC1, url)
+            put(Calendars.CAL_SYNC7, reminder.encode())
         }
         val calendarUri = resolver.insert(asSyncAdapter(Calendars.CONTENT_URI), values)
             ?: return@withContext Result.failure(IOException("calendar"))
         val id = ContentUris.parseId(calendarUri)
-        runCatching { write(id, parsed.events) }.onFailure {
+        runCatching { write(id, parsed.events, reminder) }.onFailure {
             resolver.delete(asSyncAdapter(ContentUris.withAppendedId(Calendars.CONTENT_URI, id)), null, null)
             return@withContext Result.failure(it)
         }
         saveState(id, body.etag, body.lastModified, hash(body.text), System.currentTimeMillis(), null)
         Result.success(id to parsed.events.size)
+    }
+
+    /** Changes which reminders the feed's events get, and rewrites them with it. */
+    suspend fun setReminder(calendarId: Long, reminder: FeedReminder): SyncResult = withContext(Dispatchers.IO) {
+        val values = ContentValues().apply {
+            put(Calendars.CAL_SYNC7, reminder.encode())
+            // Forget what was loaded, so the next sync writes every event again.
+            putNull(Calendars.CAL_SYNC2)
+            putNull(Calendars.CAL_SYNC3)
+            putNull(Calendars.CAL_SYNC6)
+        }
+        resolver.update(asSyncAdapter(ContentUris.withAppendedId(Calendars.CONTENT_URI, calendarId)), values, null, null)
+        sync(calendarId)
     }
 
     /** Removes the feed's calendar and every event in it. */
@@ -122,7 +140,7 @@ class Subscriptions(context: Context) {
                     val result = if (digest == state.hash) SyncResult.Unchanged else {
                         if (!d.text.contains("BEGIN:VCALENDAR", ignoreCase = true)) throw NotACalendar()
                         val parsed = Ics.parse(d.text)
-                        write(calendarId, parsed.events)
+                        write(calendarId, parsed.events, state.reminder)
                         SyncResult.Updated(parsed.events.size)
                     }
                     saveState(calendarId, d.etag, d.lastModified, digest, now, null)
@@ -140,28 +158,56 @@ class Subscriptions(context: Context) {
 
     // ----- Writing -----
 
+    /** An event to insert, and the reminders it gets, as minutes before its start. */
+    private class Row(val values: ContentValues, val reminders: List<Int>)
+
     /**
      * Replaces the calendar's events with [events]. Series get their UID as sync id, so changed
      * and left-out occurrences can be stored as exceptions of them: the provider honours those for
      * synced series, unlike EXDATE.
      */
-    private fun write(calendarId: Long, events: List<IcsEvent>) {
-        val ops = ArrayList<ContentProviderOperation>()
-        ops += ContentProviderOperation.newDelete(asSyncAdapter(Events.CONTENT_URI))
-            .withSelection("${Events.CALENDAR_ID}=?", arrayOf(calendarId.toString())).build()
+    private fun write(calendarId: Long, events: List<IcsEvent>, reminder: FeedReminder) {
+        val rows = ArrayList<Row>()
         val masters = events.filter { it.recurrenceId == null && !it.cancelled }
         val seriesUids = masters.filter { it.rrule != null }.associateBy { it.uid }
-        for (e in masters) ops += insert(calendarId, e, syncId = e.uid)
+        for (e in masters) rows += Row(insertValues(calendarId, e), reminder.minutesFor(e))
         for (e in events) {
             val series = seriesUids[e.uid] ?: continue
-            if (e.recurrenceId != null) ops += exception(calendarId, series, e.recurrenceId, e.takeUnless { it.cancelled })
+            if (e.recurrenceId == null) continue
+            val changed = e.takeUnless { it.cancelled }
+            rows += Row(exceptionValues(calendarId, series, e.recurrenceId, changed), changed?.let(reminder::minutesFor).orEmpty())
         }
         for (series in seriesUids.values) {
             val changed = events.filter { it.uid == series.uid && it.recurrenceId != null }.mapNotNull { it.recurrenceId }.toSet()
-            for (t in series.exdates) if (t !in changed) ops += exception(calendarId, series, t, null)
+            for (t in series.exdates) if (t !in changed) rows += Row(exceptionValues(calendarId, series, t, null), emptyList())
         }
-        // The provider caps a batch; large feeds go in chunks, the delete first.
-        for (chunk in ops.chunked(400)) resolver.applyBatch(CalendarContract.AUTHORITY, ArrayList(chunk))
+
+        resolver.applyBatch(CalendarContract.AUTHORITY, arrayListOf(
+            ContentProviderOperation.newDelete(asSyncAdapter(Events.CONTENT_URI))
+                .withSelection("${Events.CALENDAR_ID}=?", arrayOf(calendarId.toString())).build(),
+        ))
+        // The provider caps a batch, so large feeds go in several; an event and its reminders,
+        // which point back at it, always share one.
+        var batch = ArrayList<ContentProviderOperation>()
+        for (row in rows) {
+            // -1 means "the calendar's default" to the store, so it is never written as a minute count.
+            val minutes = row.reminders.map { if (it == -1) 0 else it }.distinct()
+            if (batch.size + 1 + minutes.size > BATCH) {
+                resolver.applyBatch(CalendarContract.AUTHORITY, batch)
+                batch = ArrayList()
+            }
+            val index = batch.size
+            row.values.put(Events.HAS_ALARM, if (minutes.isEmpty()) 0 else 1)
+            batch += ContentProviderOperation.newInsert(asSyncAdapter(Events.CONTENT_URI)).withValues(row.values).build()
+            for (m in minutes) {
+                batch += ContentProviderOperation.newInsert(asSyncAdapter(CalendarContract.Reminders.CONTENT_URI))
+                    .withValue(CalendarContract.Reminders.MINUTES, m)
+                    .withValue(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT)
+                    .withValueBackReference(CalendarContract.Reminders.EVENT_ID, index)
+                    .build()
+            }
+        }
+        if (batch.isNotEmpty()) resolver.applyBatch(CalendarContract.AUTHORITY, batch)
     }
 
     private fun base(calendarId: Long, e: IcsEvent) = ContentValues().apply {
@@ -173,25 +219,21 @@ class Subscriptions(context: Context) {
         put(Events.ALL_DAY, if (e.allDay) 1 else 0)
         put(Events.EVENT_TIMEZONE, e.timeZone)
         put(Events.AVAILABILITY, if (e.transparent) Events.AVAILABILITY_FREE else Events.AVAILABILITY_BUSY)
-        put(Events.HAS_ALARM, 0)
     }
 
-    private fun insert(calendarId: Long, e: IcsEvent, syncId: String): ContentProviderOperation {
-        val values = base(calendarId, e).apply {
-            put(Events._SYNC_ID, syncId)
-            if (e.rrule != null) {
-                put(Events.RRULE, e.rrule)
-                put(Events.DURATION, durationString(e))
-            } else {
-                put(Events.DTEND, e.end)
-            }
+    private fun insertValues(calendarId: Long, e: IcsEvent) = base(calendarId, e).apply {
+        put(Events._SYNC_ID, e.uid)
+        if (e.rrule != null) {
+            put(Events.RRULE, e.rrule)
+            put(Events.DURATION, durationString(e))
+        } else {
+            put(Events.DTEND, e.end)
         }
-        return ContentProviderOperation.newInsert(asSyncAdapter(Events.CONTENT_URI)).withValues(values).build()
     }
 
     /** A changed occurrence of [series], or a cancelled one when [changed] is null. */
-    private fun exception(calendarId: Long, series: IcsEvent, originalTime: Long, changed: IcsEvent?): ContentProviderOperation {
-        val values = (if (changed != null) base(calendarId, changed).apply { put(Events.DTEND, changed.end) } else {
+    private fun exceptionValues(calendarId: Long, series: IcsEvent, originalTime: Long, changed: IcsEvent?): ContentValues =
+        (if (changed != null) base(calendarId, changed).apply { put(Events.DTEND, changed.end) } else {
             ContentValues().apply {
                 put(Events.CALENDAR_ID, calendarId)
                 put(Events.TITLE, series.title)
@@ -206,8 +248,6 @@ class Subscriptions(context: Context) {
             put(Events.ORIGINAL_INSTANCE_TIME, originalTime)
             put(Events.ORIGINAL_ALL_DAY, if (series.allDay) 1 else 0)
         }
-        return ContentProviderOperation.newInsert(asSyncAdapter(Events.CONTENT_URI)).withValues(values).build()
-    }
 
     private fun durationString(e: IcsEvent): String {
         val ms = e.end - e.start
@@ -218,16 +258,22 @@ class Subscriptions(context: Context) {
 
     private data class State(
         val url: String, val etag: String?, val lastModified: String?, val hash: String?,
-        val lastSync: Long?, val error: String?,
+        val lastSync: Long?, val error: String?, val reminder: FeedReminder,
     )
 
     private fun readState(calendarId: Long): State? = resolver.query(
         ContentUris.withAppendedId(Calendars.CONTENT_URI, calendarId),
-        arrayOf(Calendars.CAL_SYNC1, Calendars.CAL_SYNC2, Calendars.CAL_SYNC3, Calendars.CAL_SYNC4, Calendars.CAL_SYNC5, Calendars.CAL_SYNC6),
+        arrayOf(
+            Calendars.CAL_SYNC1, Calendars.CAL_SYNC2, Calendars.CAL_SYNC3, Calendars.CAL_SYNC4, Calendars.CAL_SYNC5,
+            Calendars.CAL_SYNC6, Calendars.CAL_SYNC7,
+        ),
         null, null, null,
     )?.use { c ->
         if (!c.moveToFirst() || c.isNull(0)) null
-        else State(c.getString(0), c.getString(1), c.getString(2), c.getString(5), c.getString(3)?.toLongOrNull(), c.getString(4))
+        else State(
+            c.getString(0), c.getString(1), c.getString(2), c.getString(5), c.getString(3)?.toLongOrNull(), c.getString(4),
+            FeedReminder.decode(c.getString(6)),
+        )
     }
 
     private fun saveState(
@@ -315,6 +361,7 @@ class Subscriptions(context: Context) {
 
     companion object {
         private const val MAX_BYTES = 20 * 1024 * 1024
+        private const val BATCH = 400
         private val OURS = "${Calendars.ACCOUNT_NAME}=? AND ${Calendars.ACCOUNT_TYPE}=?"
         private val OURS_ARGS = arrayOf(CalendarRepository.LOCAL_ACCOUNT, CalendarContract.ACCOUNT_TYPE_LOCAL)
 

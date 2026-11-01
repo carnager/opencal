@@ -199,4 +199,12 @@
     <string name="delete_calendar_title">Delete “%s”?</string>
     <string name="delete_calendar_text">The calendar and all its events are deleted. This can\'t be undone.</string>
     <string name="synced_now">Just updated</string>
+    <string name="reminders_for">Reminders for “%s”</string>
+    <string name="feed_reminder_none">No reminders</string>
+    <string name="feed_reminder_feed">As the calendar sets them</string>
+    <string name="feed_reminder_day_before">The day before at %s</string>
+    <string name="feed_reminder_same_day">On the day at %s</string>
+    <string name="feed_reminder_hint">Applies to every event in this subscription. “On the day” is left out for events that start earlier that day.</string>
+    <string name="change_time">Change time</string>
+    <string name="apply">Apply</string>
 </resources>

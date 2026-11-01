@@ -17,7 +17,8 @@ A fast, readable calendar for Android, built around a week view that fits a phon
   code, open a `webcal://` link, or share an address with OpenCal. Each feed becomes a read-only
   calendar that refreshes every few hours over the network (and when the app opens, if it's
   stale), and unsubscribing removes it with all its events. This is the only thing the app goes
-  online for.
+  online for. Each subscription can have its own reminders: as the feed sets them (`VALARM`), a
+  fixed time before, or "the day before at 18:00" / "on the day at 8:00".
 - **Full editing.** All-day and timed events, repeats, several reminders, place and notes. For a
   recurring event, you can change or delete only that occurrence, that occurrence and all following
   ones, or the whole series.

@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
@@ -42,6 +44,7 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import io.github.carnager.opencal.R
+import io.github.carnager.opencal.subscribe.FeedReminder
 import io.github.carnager.opencal.subscribe.Subscription
 import io.github.carnager.opencal.subscribe.Subscriptions
 import io.github.carnager.opencal.subscribe.SyncResult
@@ -49,6 +52,18 @@ import io.github.carnager.opencal.ui.CalendarViewModel
 import io.github.carnager.opencal.ui.common.ColorDot
 import io.github.carnager.opencal.ui.theme.LocalCalColors
 import io.github.carnager.opencal.ui.theme.eventFill
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
+import io.github.carnager.opencal.data.Fmt
+import java.time.LocalTime
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.net.UnknownHostException
@@ -149,6 +164,7 @@ fun SubscriptionRow(vm: CalendarViewModel, sub: Subscription) {
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
+    var reminders by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         ColorDot(eventFill(sub.color, cal.dark), size = 12.dp)
         Spacer(Modifier.width(16.dp))
@@ -173,6 +189,19 @@ fun SubscriptionRow(vm: CalendarViewModel, sub: Subscription) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            Text(
+                feedReminderLabel(res, sub.reminder),
+                style = MaterialTheme.typography.bodySmall,
+                color = cal.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(onClick = { reminders = true }) {
+            Icon(
+                if (sub.reminder == FeedReminder.None) Icons.Rounded.NotificationsOff else Icons.Rounded.Notifications,
+                stringResource(R.string.reminders_for, sub.name),
+            )
         }
         if (refreshing) {
             CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
@@ -192,6 +221,19 @@ fun SubscriptionRow(vm: CalendarViewModel, sub: Subscription) {
             }) { Icon(Icons.Rounded.Refresh, stringResource(R.string.refresh)) }
         }
         IconButton(onClick = { confirm = true }) { Icon(Icons.Rounded.Delete, stringResource(R.string.unsubscribe)) }
+    }
+    if (reminders) {
+        FeedReminderDialog(sub.name, sub.reminder, onDismiss = { reminders = false }) { chosen ->
+            reminders = false
+            refreshing = true
+            scope.launch {
+                val result = vm.setFeedReminder(sub.calendarId, chosen)
+                refreshing = false
+                if (result is SyncResult.Failed) {
+                    Toast.makeText(context, res.getString(R.string.sync_error, result.message), Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
     if (confirm) {
         ConfirmRemove(
@@ -215,4 +257,87 @@ fun ConfirmRemove(title: String, text: String, action: String, onDismiss: () -> 
         confirmButton = { TextButton(onClick = onConfirm) { Text(action, color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+fun feedReminderLabel(res: Resources, r: FeedReminder): String = when (r) {
+    FeedReminder.None -> res.getString(R.string.feed_reminder_none)
+    FeedReminder.FromFeed -> res.getString(R.string.feed_reminder_feed)
+    is FeedReminder.Before -> io.github.carnager.opencal.ui.event.reminderLabel(res, r.minutes)
+    is FeedReminder.DayBefore -> res.getString(R.string.feed_reminder_day_before, Fmt.time.format(r.time))
+    is FeedReminder.SameDay -> res.getString(R.string.feed_reminder_same_day, Fmt.time.format(r.time))
+}
+
+/** Picks the reminders for every event of one subscription. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FeedReminderDialog(name: String, current: FeedReminder, onDismiss: () -> Unit, onPick: (FeedReminder) -> Unit) {
+    val res = LocalContext.current.resources
+    var choice by remember { mutableStateOf(current) }
+    // The times the two "at a time" choices offer, kept while switching between choices.
+    var dayBefore by remember { mutableStateOf((current as? FeedReminder.DayBefore)?.time ?: LocalTime.of(18, 0)) }
+    var sameDay by remember { mutableStateOf((current as? FeedReminder.SameDay)?.time ?: LocalTime.of(8, 0)) }
+    var picking by remember { mutableStateOf<Boolean?>(null) } // true: day before, false: same day
+    val options = listOf(
+        FeedReminder.FromFeed, FeedReminder.None,
+        FeedReminder.Before(15), FeedReminder.Before(60), FeedReminder.Before(24 * 60),
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.reminders_for, name)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                for (o in options) {
+                    ChoiceLine(feedReminderLabel(res, o), choice == o) { choice = o }
+                }
+                ChoiceLine(
+                    feedReminderLabel(res, FeedReminder.DayBefore(dayBefore)),
+                    choice is FeedReminder.DayBefore,
+                    onTime = { picking = true },
+                ) { choice = FeedReminder.DayBefore(dayBefore) }
+                ChoiceLine(
+                    feedReminderLabel(res, FeedReminder.SameDay(sameDay)),
+                    choice is FeedReminder.SameDay,
+                    onTime = { picking = false },
+                ) { choice = FeedReminder.SameDay(sameDay) }
+                Text(
+                    stringResource(R.string.feed_reminder_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LocalCalColors.current.muted,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onPick(choice) }) { Text(stringResource(R.string.apply)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+    picking?.let { forDayBefore ->
+        val initial = if (forDayBefore) dayBefore else sameDay
+        val state = rememberTimePickerState(initial.hour, initial.minute, is24Hour = Fmt.is24h)
+        AlertDialog(
+            onDismissRequest = { picking = null },
+            confirmButton = {
+                TextButton(onClick = {
+                    val t = LocalTime.of(state.hour, state.minute)
+                    if (forDayBefore) { dayBefore = t; choice = FeedReminder.DayBefore(t) } else { sameDay = t; choice = FeedReminder.SameDay(t) }
+                    picking = null
+                }) { Text(stringResource(R.string.ok)) }
+            },
+            dismissButton = { TextButton(onClick = { picking = null }) { Text(stringResource(R.string.cancel)) } },
+            text = { TimePicker(state) },
+        )
+    }
+}
+
+@Composable
+private fun ChoiceLine(label: String, selected: Boolean, onTime: (() -> Unit)? = null, onSelect: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onSelect).padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onSelect)
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        if (onTime != null) {
+            IconButton(onClick = onTime) { Icon(Icons.Rounded.Schedule, stringResource(R.string.change_time)) }
+        }
+    }
 }

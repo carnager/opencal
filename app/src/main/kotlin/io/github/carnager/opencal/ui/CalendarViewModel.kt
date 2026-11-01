@@ -21,6 +21,7 @@ import io.github.carnager.opencal.data.SettingsStore
 import io.github.carnager.opencal.data.ViewMode
 import io.github.carnager.opencal.data.weekStart
 import io.github.carnager.opencal.widget.Widgets
+import io.github.carnager.opencal.subscribe.FeedReminder
 import io.github.carnager.opencal.subscribe.Subscription
 import io.github.carnager.opencal.subscribe.SubscriptionSyncJob
 import io.github.carnager.opencal.subscribe.Subscriptions
@@ -237,9 +238,15 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     suspend fun subscribe(url: String, name: String?): Result<Pair<Long, Int>> {
-        val color = SUBSCRIPTION_COLORS[_subscriptions.value.size % SUBSCRIPTION_COLORS.size]
+        // The first colour no other subscription has yet.
+        val used = _subscriptions.value.map { it.color }.toSet()
+        val color = SUBSCRIPTION_COLORS.firstOrNull { it !in used }
+            ?: SUBSCRIPTION_COLORS[_subscriptions.value.size % SUBSCRIPTION_COLORS.size]
         return subs.subscribe(url, name, color).also { loadCalendars() }
     }
+
+    suspend fun setFeedReminder(calendarId: Long, reminder: FeedReminder): SyncResult =
+        subs.setReminder(calendarId, reminder).also { loadSubscriptions() }
 
     suspend fun refreshSubscription(calendarId: Long): SyncResult = subs.sync(calendarId).also { loadSubscriptions() }
 
