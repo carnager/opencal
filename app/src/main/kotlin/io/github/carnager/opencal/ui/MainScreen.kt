@@ -90,6 +90,7 @@ import io.github.carnager.opencal.ui.event.EventEditor
 import io.github.carnager.opencal.ui.event.EventSheet
 import io.github.carnager.opencal.ui.screens.SearchScreen
 import io.github.carnager.opencal.ui.screens.SettingsScreen
+import io.github.carnager.opencal.ui.screens.SubscribeDialog
 import io.github.carnager.opencal.ui.theme.LocalCalColors
 import io.github.carnager.opencal.ui.views.AgendaList
 import io.github.carnager.opencal.ui.views.DayPager
@@ -269,6 +270,10 @@ fun MainScreen(vm: CalendarViewModel) {
             }
         }
     } } }
+
+    vm.pendingSubscribe?.let { initial ->
+        SubscribeDialog(vm, initial, onDone = { vm.pendingSubscribe = null })
+    }
 
     if (picking) DatePick(vm.selectedDate, onDismiss = { picking = false }) { vm.selectedDate = it; picking = false }
 }

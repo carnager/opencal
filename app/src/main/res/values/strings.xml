@@ -4,7 +4,7 @@
 
     <!-- Permission -->
     <string name="perm_title">Access to your calendars</string>
-    <string name="perm_body">OpenCal shows the calendars your phone already syncs – Google, Exchange, CalDAV. Your events stay on the device; the app has no internet access.</string>
+    <string name="perm_body">OpenCal shows the calendars your phone already syncs – Google, Exchange, CalDAV. Your events stay on the device; the app only goes online for calendars you subscribe to.</string>
     <string name="perm_grant">Allow access</string>
     <string name="perm_settings">Open app settings</string>
 
@@ -170,4 +170,33 @@
     <string name="gesture_hint">Swipe down for more detail, up for the overview. Swipe sideways to leaf through time.</string>
     <string name="got_it">Got it</string>
     <string name="show_view_bar">Show view bar at the bottom</string>
+    <!-- Subscriptions -->
+    <string name="section_subscriptions">Subscriptions</string>
+    <string name="no_subscriptions">Subscribe to calendars on the web – holidays, school terms, sports fixtures, shared calendars. They refresh by themselves.</string>
+    <string name="subscription">Subscription</string>
+    <string name="subscribe_title">Subscribe to a calendar</string>
+    <string name="subscribe_hint">The address of an iCalendar feed (.ics), starting with https:// or webcal://.</string>
+    <string name="subscribe_url">Address</string>
+    <string name="subscribe_name">Name (optional)</string>
+    <string name="subscribe">Subscribe</string>
+    <string name="scan_qr">Scan QR code</string>
+    <string name="scan_failed">Couldn\'t scan. Is Google Play services up to date?</string>
+    <plurals name="subscribed">
+        <item quantity="one">%d event loaded</item>
+        <item quantity="other">%d events loaded</item>
+    </plurals>
+    <string name="error_not_calendar">That address doesn\'t lead to a calendar.</string>
+    <string name="error_no_connection">No connection to the server.</string>
+    <string name="error_loading">Couldn\'t load: %s</string>
+    <string name="refresh">Refresh</string>
+    <string name="sync_unchanged">No changes</string>
+    <string name="sync_error">Error: %s</string>
+    <string name="synced_ago">Updated %s</string>
+    <string name="unsubscribe">Unsubscribe</string>
+    <string name="unsubscribe_title">Unsubscribe from “%s”?</string>
+    <string name="unsubscribe_text">The calendar and all its events are removed from this phone.</string>
+    <string name="delete_calendar">Delete calendar</string>
+    <string name="delete_calendar_title">Delete “%s”?</string>
+    <string name="delete_calendar_text">The calendar and all its events are deleted. This can\'t be undone.</string>
+    <string name="synced_now">Just updated</string>
 </resources>

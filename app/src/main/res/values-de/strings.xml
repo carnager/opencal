@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="perm_title">Zugriff auf deine Kalender</string>
-    <string name="perm_body">OpenCal zeigt die Kalender, die dein Telefon schon synchronisiert – Google, Exchange, CalDAV. Deine Termine bleiben auf dem Gerät; die App hat keinen Internetzugriff.</string>
+    <string name="perm_body">OpenCal zeigt die Kalender, die dein Telefon schon synchronisiert – Google, Exchange, CalDAV. Deine Termine bleiben auf dem Gerät; ins Netz geht die App nur für Kalender, die du abonnierst.</string>
     <string name="perm_grant">Zugriff erlauben</string>
     <string name="perm_settings">App-Einstellungen öffnen</string>
 
@@ -158,4 +158,32 @@
     <string name="gesture_hint">Nach unten wischen zeigt mehr Details, nach oben den Überblick. Seitlich wischen blättert durch die Zeit.</string>
     <string name="got_it">Verstanden</string>
     <string name="show_view_bar">Ansichtsleiste unten anzeigen</string>
+    <string name="section_subscriptions">Abonnements</string>
+    <string name="no_subscriptions">Kalender aus dem Netz abonnieren – Feiertage, Ferien, Spielpläne, geteilte Kalender. Sie aktualisieren sich von selbst.</string>
+    <string name="subscription">Abonnement</string>
+    <string name="subscribe_title">Kalender abonnieren</string>
+    <string name="subscribe_hint">Die Adresse eines iCalendar-Feeds (.ics), beginnend mit https:// oder webcal://.</string>
+    <string name="subscribe_url">Adresse</string>
+    <string name="subscribe_name">Name (optional)</string>
+    <string name="subscribe">Abonnieren</string>
+    <string name="scan_qr">QR-Code scannen</string>
+    <string name="scan_failed">Scannen hat nicht geklappt. Sind die Google-Play-Dienste aktuell?</string>
+    <plurals name="subscribed">
+        <item quantity="one">%d Termin geladen</item>
+        <item quantity="other">%d Termine geladen</item>
+    </plurals>
+    <string name="error_not_calendar">Unter dieser Adresse liegt kein Kalender.</string>
+    <string name="error_no_connection">Keine Verbindung zum Server.</string>
+    <string name="error_loading">Laden fehlgeschlagen: %s</string>
+    <string name="refresh">Aktualisieren</string>
+    <string name="sync_unchanged">Keine Änderungen</string>
+    <string name="sync_error">Fehler: %s</string>
+    <string name="synced_ago">Aktualisiert %s</string>
+    <string name="unsubscribe">Abbestellen</string>
+    <string name="unsubscribe_title">„%s“ abbestellen?</string>
+    <string name="unsubscribe_text">Der Kalender und alle seine Termine werden von diesem Telefon entfernt.</string>
+    <string name="delete_calendar">Kalender löschen</string>
+    <string name="delete_calendar_title">„%s“ löschen?</string>
+    <string name="delete_calendar_text">Der Kalender und alle seine Termine werden gelöscht. Das lässt sich nicht rückgängig machen.</string>
+    <string name="synced_now">Gerade aktualisiert</string>
 </resources>

@@ -12,8 +12,12 @@ A fast, readable calendar for Android, built around a week view that fits a phon
   taking up room; the view menu at the top also has the agenda and the settings. The bar can be
   switched back on in settings.
 - **Uses the phone's own calendar store.** Google, Exchange, and CalDAV through DAVx⁵ all show up
-  without an account of its own and without internet access. Local calendars can be created in
-  settings.
+  without an account of its own. Local calendars can be created, and deleted again, in settings.
+- **Calendar subscriptions.** Subscribe to iCalendar feeds (.ics): paste the address, scan a QR
+  code, open a `webcal://` link, or share an address with OpenCal. Each feed becomes a read-only
+  calendar that refreshes every few hours over the network (and when the app opens, if it's
+  stale), and unsubscribing removes it with all its events. This is the only thing the app goes
+  online for.
 - **Full editing.** All-day and timed events, repeats, several reminders, place and notes. For a
   recurring event, you can change or delete only that occurrence, that occurrence and all following
   ones, or the whole series.
@@ -46,5 +50,9 @@ events and ones not yet uploaded:
 
 So for such series, "only this occurrence" splits the series around that occurrence. Synced
 series use proper exceptions, which their sync adapter uploads. See `CalendarRepository`.
+
+Subscribed feeds avoid the same traps: every event gets its UID as `_sync_id`, so left-out
+occurrences (`EXDATE`) and changed ones (`RECURRENCE-ID`) are written as exceptions of their series.
+See `subscribe/Subscriptions.kt`.
 
 Manrope is licensed under the SIL Open Font License (see `MANROPE-LICENSE.txt`).

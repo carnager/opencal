@@ -365,6 +365,13 @@ class CalendarRepository(context: Context) {
         resolver.insert(uri, values)?.let(ContentUris::parseId)
     }
 
+    /** Deletes one of the app's own local calendars with all its events. */
+    suspend fun deleteLocalCalendar(calendarId: Long) = withContext(Dispatchers.IO) {
+        val uri = asSyncAdapter(ContentUris.withAppendedId(Calendars.CONTENT_URI, calendarId), LOCAL_ACCOUNT, CalendarContract.ACCOUNT_TYPE_LOCAL)
+        resolver.delete(uri, null, null)
+        Unit
+    }
+
     private fun draftValues(draft: EventDraft): ContentValues = ContentValues().apply {
         val start: Long
         val end: Long

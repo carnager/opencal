@@ -51,5 +51,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
     // Compiles Compose's bundled baseline profiles on install, so the first launch is already fast.
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    // QR codes for calendar feeds, scanned by Play services: no camera permission, no camera code here.
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     testImplementation("junit:junit:4.13.2")
 }

@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.carnager.opencal.data.ViewMode
 import io.github.carnager.opencal.notify.Reminders
+import io.github.carnager.opencal.subscribe.Subscriptions
 import io.github.carnager.opencal.widget.Widgets
 import java.time.LocalDate
 import io.github.carnager.opencal.ui.CalendarViewModel
@@ -85,6 +86,17 @@ class MainActivity : ComponentActivity() {
     /** A tapped reminder brings its event along. */
     private fun openFrom(intent: Intent?) {
         intent ?: return
+        // A calendar feed: webcal:// or .ics links, or an address shared from another app.
+        when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data?.takeIf { it.scheme in FEED_SCHEMES }?.let {
+                vm.pendingSubscribe = it.toString()
+                return
+            }
+            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)?.let { text ->
+                vm.pendingSubscribe = Subscriptions.findUrl(text) ?: text.trim()
+                return
+            }
+        }
         val event = intent.getLongExtra(Reminders.EXTRA_EVENT, -1)
         if (event >= 0) vm.open(event, intent.getLongExtra(Reminders.EXTRA_BEGIN, 0))
         // From a widget: a day, the agenda, or a new event.
@@ -137,3 +149,5 @@ private fun PermissionScreen(onGrant: () -> Unit, onSettings: () -> Unit) {
         }
     }
 }
+
+private val FEED_SCHEMES = setOf("webcal", "webcals", "http", "https")

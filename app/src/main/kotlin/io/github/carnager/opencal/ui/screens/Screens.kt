@@ -30,6 +30,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import android.provider.CalendarContract
+import io.github.carnager.opencal.data.CalendarRepository
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -95,6 +98,8 @@ private fun ScreenFrame(title: String, onClose: () -> Unit, content: @Composable
 fun SettingsScreen(vm: CalendarViewModel, onClose: () -> Unit) {
     val settings by vm.settings.collectAsState()
     val calendars by vm.calendars.collectAsState()
+    val subscriptions by vm.subscriptions.collectAsState()
+    val subscribed = subscriptions.map { it.calendarId }.toSet()
     val cal = LocalCalColors.current
     val scope = rememberCoroutineScope()
     val res = LocalContext.current.resources
@@ -147,7 +152,29 @@ fun SettingsScreen(vm: CalendarViewModel, onClose: () -> Unit) {
                     )
                     Column(Modifier.weight(1f)) {
                         Text(c.name, style = MaterialTheme.typography.bodyLarge)
-                        if (!c.writable) Text(stringResource(R.string.read_only), style = MaterialTheme.typography.bodySmall, color = cal.muted)
+                        val note = when {
+                            c.id in subscribed -> stringResource(R.string.subscription)
+                            !c.writable -> stringResource(R.string.read_only)
+                            else -> null
+                        }
+                        if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = cal.muted)
+                    }
+                    // The app's own local calendars can go again; synced ones belong to their account.
+                    val own = c.accountType == CalendarContract.ACCOUNT_TYPE_LOCAL && c.accountName == CalendarRepository.LOCAL_ACCOUNT
+                    if (own && c.id !in subscribed) {
+                        var confirm by remember { mutableStateOf(false) }
+                        IconButton(onClick = { confirm = true }) { Icon(Icons.Rounded.Delete, stringResource(R.string.delete_calendar)) }
+                        if (confirm) {
+                            ConfirmRemove(
+                                title = stringResource(R.string.delete_calendar_title, c.name),
+                                text = stringResource(R.string.delete_calendar_text),
+                                action = stringResource(R.string.delete),
+                                onDismiss = { confirm = false },
+                            ) {
+                                confirm = false
+                                scope.launch { vm.deleteLocalCalendar(c.id) }
+                            }
+                        }
                     }
                 }
             }
@@ -155,6 +182,21 @@ fun SettingsScreen(vm: CalendarViewModel, onClose: () -> Unit) {
                 onClick = { scope.launch { vm.createLocalCalendar(res.getString(R.string.local_calendar_name), 0xFF3F7DD8.toInt()) } },
                 modifier = Modifier.padding(start = 12.dp, top = 4.dp),
             ) { Text(stringResource(R.string.create_local_calendar)) }
+
+            Section(stringResource(R.string.section_subscriptions))
+            if (subscriptions.isEmpty()) {
+                Text(
+                    stringResource(R.string.no_subscriptions),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                )
+            }
+            for (sub in subscriptions) SubscriptionRow(vm, sub)
+            TextButton(
+                onClick = { vm.pendingSubscribe = "" },
+                modifier = Modifier.padding(start = 12.dp, top = 4.dp),
+            ) { Text(stringResource(R.string.subscribe_title)) }
 
             Section(stringResource(R.string.section_week_view))
             ChipRow {

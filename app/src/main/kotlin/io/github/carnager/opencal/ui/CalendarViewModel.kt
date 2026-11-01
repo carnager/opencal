@@ -21,6 +21,10 @@ import io.github.carnager.opencal.data.SettingsStore
 import io.github.carnager.opencal.data.ViewMode
 import io.github.carnager.opencal.data.weekStart
 import io.github.carnager.opencal.widget.Widgets
+import io.github.carnager.opencal.subscribe.Subscription
+import io.github.carnager.opencal.subscribe.SubscriptionSyncJob
+import io.github.carnager.opencal.subscribe.Subscriptions
+import io.github.carnager.opencal.subscribe.SyncResult
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,9 +73,6 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
     private var generation = 0
     private var reloadJob: Job? = null
 
-    init {
-        if (hasPermission) start()
-    }
 
     private var started = false
 
@@ -102,6 +103,7 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
                 .distinctUntilChanged().drop(1).collect { Widgets.updateAllAsync(getApplication()) }
         }
         Widgets.updateAllAsync(getApplication())
+        refreshStale()
     }
 
     fun onPermissionResult() {
@@ -214,6 +216,53 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadCalendars() {
         viewModelScope.launch { _calendars.value = runCatching { repo.calendars() }.getOrDefault(emptyList()) }
+        loadSubscriptions()
+    }
+
+    // ----- Subscriptions -----
+
+    private val subs = Subscriptions(app)
+    private val _subscriptions = MutableStateFlow<List<Subscription>>(emptyList())
+    val subscriptions: StateFlow<List<Subscription>> = _subscriptions.asStateFlow()
+
+    /** An address to offer for subscribing, from a link, a share or a scan; "" opens an empty form. */
+    var pendingSubscribe by mutableStateOf<String?>(null)
+
+    private fun loadSubscriptions() {
+        viewModelScope.launch {
+            val list = runCatching { subs.list() }.getOrDefault(emptyList())
+            _subscriptions.value = list
+            SubscriptionSyncJob.schedule(getApplication(), list.isNotEmpty())
+        }
+    }
+
+    suspend fun subscribe(url: String, name: String?): Result<Pair<Long, Int>> {
+        val color = SUBSCRIPTION_COLORS[_subscriptions.value.size % SUBSCRIPTION_COLORS.size]
+        return subs.subscribe(url, name, color).also { loadCalendars() }
+    }
+
+    suspend fun refreshSubscription(calendarId: Long): SyncResult = subs.sync(calendarId).also { loadSubscriptions() }
+
+    suspend fun unsubscribe(calendarId: Long) {
+        runCatching { subs.unsubscribe(calendarId) }
+        updateSettings { it.copy(hiddenCalendars = it.hiddenCalendars - calendarId) }
+        loadCalendars()
+    }
+
+    suspend fun deleteLocalCalendar(calendarId: Long) {
+        runCatching { repo.deleteLocalCalendar(calendarId) }
+        updateSettings { it.copy(hiddenCalendars = it.hiddenCalendars - calendarId) }
+        loadCalendars()
+    }
+
+    /** Feeds not refreshed for a while are refreshed when the app opens, not only by the periodic job. */
+    private fun refreshStale() {
+        viewModelScope.launch {
+            val stale = runCatching { subs.list() }.getOrDefault(emptyList())
+                .filter { (it.lastSync ?: 0) < System.currentTimeMillis() - STALE_MS }
+            for (s in stale) runCatching { subs.sync(s.calendarId) }
+            if (stale.isNotEmpty()) loadSubscriptions()
+        }
     }
 
     /** An occurrence to open in its sheet, e.g. from a reminder; MainScreen shows it and clears it. */
@@ -264,7 +313,18 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // Last, so every property above is set before loading starts.
+    init {
+        if (hasPermission) start()
+    }
+
     private companion object {
+        const val STALE_MS = 3 * 60 * 60 * 1000L
+        val SUBSCRIPTION_COLORS = intArrayOf(
+            0xFF2E7D32.toInt(), 0xFF8E24AA.toInt(), 0xFFD81B60.toInt(), 0xFF00838F.toInt(),
+            0xFFEF6C00.toInt(), 0xFF5D4037.toInt(), 0xFF3949AB.toInt(),
+        )
+
         // Enough for a long agenda scroll; a week is a few small lists.
         const val MAX_RECENT = 160
     }
