@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import io.github.carnager.opencal.data.CalendarInfo
 import io.github.carnager.opencal.data.EventDetails
 import io.github.carnager.opencal.data.EventDraft
+import io.github.carnager.opencal.data.Prefill
 import io.github.carnager.opencal.data.EventInstance
 import io.github.carnager.opencal.data.Fmt
 import io.github.carnager.opencal.data.Recurrence
@@ -98,6 +99,8 @@ sealed interface EditorTarget {
     data class New(val day: LocalDate, val time: LocalTime?) : EditorTarget
     data class Existing(val instance: EventInstance, val details: EventDetails) : EditorTarget
     data class Copy(val instance: EventInstance, val details: EventDetails) : EditorTarget
+    /** A new event with its details handed over, e.g. by another app's "add to calendar". */
+    data class Prefilled(val prefill: Prefill) : EditorTarget
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -114,13 +117,14 @@ fun EventEditor(vm: CalendarViewModel, target: EditorTarget, settings: Settings,
     val source = when (target) {
         is EditorTarget.Existing -> target.instance to target.details
         is EditorTarget.Copy -> target.instance to target.details
-        is EditorTarget.New -> null
+        is EditorTarget.New, is EditorTarget.Prefilled -> null
     }
+    val prefill = (target as? EditorTarget.Prefilled)?.prefill
 
-    var title by remember(target) { mutableStateOf(source?.second?.title.orEmpty()) }
-    var location by remember(target) { mutableStateOf(source?.second?.location.orEmpty()) }
-    var description by remember(target) { mutableStateOf(source?.second?.description.orEmpty()) }
-    var allDay by remember(target) { mutableStateOf(source?.first?.allDay ?: false) }
+    var title by remember(target) { mutableStateOf(source?.second?.title ?: prefill?.title.orEmpty()) }
+    var location by remember(target) { mutableStateOf(source?.second?.location ?: prefill?.location.orEmpty()) }
+    var description by remember(target) { mutableStateOf(source?.second?.description ?: prefill?.description.orEmpty()) }
+    var allDay by remember(target) { mutableStateOf(source?.first?.allDay ?: prefill?.allDay ?: false) }
     var start by remember(target) {
         mutableStateOf(
             when (target) {
@@ -132,6 +136,7 @@ fun EventEditor(vm: CalendarViewModel, target: EditorTarget, settings: Settings,
                     } else LocalTime.of(9, 0)
                     target.day.atTime(time)
                 }
+                is EditorTarget.Prefilled -> target.prefill.start
                 else -> source!!.first.let { it.firstDay.atTime(it.startMinute / 60, it.startMinute % 60) }
             }
         )
@@ -140,6 +145,8 @@ fun EventEditor(vm: CalendarViewModel, target: EditorTarget, settings: Settings,
         mutableStateOf(
             when (target) {
                 is EditorTarget.New -> start.plusMinutes(settings.defaultDurationMinutes.toLong())
+                is EditorTarget.Prefilled -> target.prefill.end
+                    ?: if (target.prefill.allDay) start else start.plusMinutes(settings.defaultDurationMinutes.toLong())
                 else -> source!!.first.let {
                     if (it.endMinute >= 24 * 60) it.lastDay.plusDays(1).atStartOfDay()
                     else it.lastDay.atTime(it.endMinute / 60, it.endMinute % 60)
@@ -147,25 +154,30 @@ fun EventEditor(vm: CalendarViewModel, target: EditorTarget, settings: Settings,
             }
         )
     }
-    val originalRule = source?.second?.rrule
+    val originalRule = source?.second?.rrule ?: prefill?.rrule
     val ruleChoice = remember(target) { mutableStateOf(Recurrence.simple(originalRule)) }
     val reminders = remember(target) {
         mutableStateListOf<Int>().apply {
-            if (source != null) addAll(source.second.reminders) else settings.defaultReminder?.let { add(it) }
+            when {
+                source != null -> addAll(source.second.reminders)
+                prefill?.reminders != null -> addAll(prefill.reminders)
+                else -> settings.defaultReminder?.let { add(it) }
+            }
         }
     }
+    // Events go only into calendars shown here, so nothing lands out of sight; an event being
+    // edited may stay where it is.
+    val choices = writable.filter { it.id !in settings.hiddenCalendars || it.id == existing?.calendarId }
+    fun fallbackCalendar() = choices.firstOrNull { it.isPrimary }?.id ?: choices.firstOrNull()?.id
     var calendarId by remember(target) {
         mutableStateOf(
-            source?.second?.calendarId?.takeIf { id -> target !is EditorTarget.Copy || writable.any { it.id == id } }
-                ?: settings.defaultCalendar?.takeIf { id -> writable.any { it.id == id } }
-                ?: writable.firstOrNull { it.isPrimary }?.id
-                ?: writable.firstOrNull()?.id
+            source?.second?.calendarId?.takeIf { id -> choices.any { it.id == id } }
+                ?: settings.defaultCalendar?.takeIf { id -> choices.any { it.id == id } }
+                ?: fallbackCalendar()
         )
     }
-    LaunchedEffect(writable) {
-        if (calendarId == null || (existing == null && writable.none { it.id == calendarId })) {
-            calendarId = writable.firstOrNull { it.isPrimary }?.id ?: writable.firstOrNull()?.id
-        }
+    LaunchedEffect(choices) {
+        if (choices.none { it.id == calendarId }) calendarId = fallbackCalendar()
     }
 
     var askScope by remember { mutableStateOf(false) }
@@ -210,7 +222,7 @@ fun EventEditor(vm: CalendarViewModel, target: EditorTarget, settings: Settings,
                     when (target) {
                         is EditorTarget.Existing -> stringResource(R.string.edit_event)
                         is EditorTarget.Copy -> stringResource(R.string.copy_of_event)
-                        is EditorTarget.New -> stringResource(R.string.new_event)
+                        is EditorTarget.New, is EditorTarget.Prefilled -> stringResource(R.string.new_event)
                     },
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
@@ -239,10 +251,15 @@ fun EventEditor(vm: CalendarViewModel, target: EditorTarget, settings: Settings,
                     modifier = Modifier.focusRequester(focus).padding(start = 40.dp),
                 )
 
-                if (writable.isEmpty()) {
-                    NoCalendarHint(vm)
-                } else {
-                    CalendarPicker(writable, calendarId) { calendarId = it }
+                when {
+                    writable.isEmpty() -> NoCalendarHint(vm)
+                    choices.isEmpty() -> Text(
+                        stringResource(R.string.all_calendars_hidden),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                    else -> CalendarPicker(choices, calendarId) { calendarId = it }
                 }
                 Divider()
 
@@ -369,7 +386,7 @@ private fun PlainField(
 }
 
 @Composable
-private fun CalendarPicker(calendars: List<CalendarInfo>, selected: Long?, onPick: (Long) -> Unit) {
+internal fun CalendarPicker(calendars: List<CalendarInfo>, selected: Long?, onPick: (Long) -> Unit) {
     val cal = LocalCalColors.current
     var open by remember { mutableStateOf(false) }
     val current = calendars.firstOrNull { it.id == selected }

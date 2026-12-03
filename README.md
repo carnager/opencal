@@ -5,9 +5,8 @@ A fast, readable calendar for Android, built around a week view that fits a phon
 - **Week view as tiles.** Seven days in a 2×4 grid (4×2 in landscape) instead of seven thin columns,
   so titles are readable. Rows grow with the busier of their two days. The eighth tile is the month,
   with the week marked; tapping a date jumps there.
-- **Month, day and agenda views.** Swipe sideways to move through time. Swipe down, or pinch out,
-  to go from month to week to day, into the day or week the swipe started on; swipe up, or pinch
-  in, to go back. The day view fits the
+- **Month, day and agenda views.** Swipe sideways to move through time; in the week view, swipe up or down
+  for the next or previous month. Tap a day to open it. The day view fits the
   whole day on screen (at least 8 to 20, wider when events need it) instead of scrolling. There's no bottom bar
   taking up room; the view menu at the top also has the agenda and the settings. The bar can be
   switched back on in settings.
@@ -22,6 +21,10 @@ A fast, readable calendar for Android, built around a week view that fits a phon
 - **Full editing.** All-day and timed events, repeats, several reminders, place and notes. For a
   recurring event, you can change or delete only that occurrence, that occurrence and all following
   ones, or the whole series.
+- **Works with other apps.** "Add to calendar" from mail, browsers and booking apps opens the
+  editor filled in; links to an event or a date open it. Opening or sharing an `.ics` file (an
+  invite, say) puts a single event in the editor to check and save, and offers several for
+  import into a calendar of your choice. Events can be shared as text from their sheet.
 - **Reminders.** The app shows the calendar provider's reminders as notifications, with
   snooze (exactly 10 minutes), dismiss and map buttons; tapping one opens the event. Switch this off
   in settings if another calendar app already shows them.

@@ -30,6 +30,8 @@ import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -39,6 +41,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -158,18 +161,39 @@ fun EventSheet(
             }
             Spacer(Modifier.height(20.dp))
             val writable = calendar?.writable == true
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (writable) {
-                    FilledTonalButton(onClick = { details?.let { d -> close { onEdit(d) } } }, enabled = details != null) {
-                        Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.edit))
+            // The labelled buttons give way when space is short (long words, large text), so the icons always fit.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (writable) {
+                        FilledTonalButton(
+                            onClick = { details?.let { d -> close { onEdit(d) } } },
+                            enabled = details != null,
+                            modifier = Modifier.weight(1f, fill = false),
+                        ) {
+                            Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.edit), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { details?.let { d -> close { onDuplicate(d) } } },
+                        enabled = details != null,
+                        modifier = Modifier.weight(1f, fill = false),
+                    ) {
+                        Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.copy), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    IconButton(onClick = {
+                        val text = shareText(res, instance, details)
+                        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(Intent.EXTRA_SUBJECT, titleOf(res, instance))
+                            .putExtra(Intent.EXTRA_TEXT, text)
+                        runCatching { context.startActivity(Intent.createChooser(send, null)) }
+                    }) {
+                        Icon(Icons.Rounded.Share, stringResource(R.string.share))
                     }
                 }
-                OutlinedButton(onClick = { details?.let { d -> close { onDuplicate(d) } } }, enabled = details != null) {
-                    Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.copy))
-                }
                 if (writable) {
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { confirmDelete = true }, enabled = details != null) {
+                    IconButton(onClick = { confirmDelete = true }, enabled = details != null) {
                         Icon(Icons.Rounded.Delete, stringResource(R.string.delete), tint = MaterialTheme.colorScheme.error)
                     }
                 }
@@ -253,3 +277,12 @@ fun ChoiceRow(label: String, onClick: () -> Unit) {
             .padding(horizontal = 8.dp, vertical = 14.dp),
     )
 }
+
+/** The event as a few lines of text, to send to someone. */
+private fun shareText(res: android.content.res.Resources, e: EventInstance, d: EventDetails?): String = buildList {
+    add(titleOf(res, e))
+    add(whenText(res, e))
+    d?.rrule?.let { add(describeRule(res, it)) }
+    if (e.location.isNotBlank()) add(e.location)
+    d?.description?.takeIf { it.isNotBlank() }?.let { add(""); add(it.trim()) }
+}.joinToString("\n")

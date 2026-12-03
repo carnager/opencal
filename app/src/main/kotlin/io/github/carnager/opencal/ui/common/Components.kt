@@ -1,8 +1,6 @@
 package io.github.carnager.opencal.ui.common
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,27 +13,22 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.abs
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.SubcomposeLayout
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -50,7 +43,6 @@ import io.github.carnager.opencal.ui.theme.LocalCalColors
 import io.github.carnager.opencal.ui.theme.eventFill
 import io.github.carnager.opencal.ui.theme.onFill
 import java.time.LocalDate
-import kotlin.math.hypot
 import androidx.compose.ui.res.stringResource
 import io.github.carnager.opencal.R
 
@@ -114,52 +106,34 @@ fun <T> FitColumn(
     }
 }
 
-/** "+3", in the quiet colour, as the last line of a full day. */
-@Composable
-fun MoreLabel(hidden: Int, style: TextStyle, modifier: Modifier = Modifier) {
-    Text(
-        "+$hidden", style = style, color = LocalCalColors.current.muted, maxLines = 1,
-        modifier = modifier.padding(start = 2.dp),
-    )
-}
-
 /**
- * Steps between views. Pinching out, or swiping down, goes into a closer view; pinching in, or
- * swiping up, goes back out. Only clearly vertical swipes count, so the pager keeps the sideways
- * ones; once a gesture has fired, the rest of it is taken from the views below so it can't also
- * tap or turn a page.
+ * Calls [onUp] or [onDown] for a clearly vertical swipe of one finger. Sideways swipes are left to
+ * the pager below; once a swipe has fired, the rest of it is kept from the views below so it
+ * can't also tap or turn a page.
  */
-fun Modifier.viewSteps(onZoomIn: (start: Offset) -> Unit, onZoomOut: () -> Unit, vertical: Boolean): Modifier {
-    // Where the area sits on screen, so a gesture's start can be matched against the day tiles.
-    var origin = Offset.Zero
-    return this.then(Modifier.onGloballyPositioned { origin = it.positionInRoot() }).then(Modifier.pointerInput(vertical) {
-        val swipe = 56.dp.toPx()
+@Composable
+fun Modifier.verticalSwipe(enabled: Boolean, onUp: () -> Unit, onDown: () -> Unit): Modifier {
+    if (!enabled) return this
+    val up by rememberUpdatedState(onUp)
+    val down by rememberUpdatedState(onDown)
+    return this.then(Modifier.pointerInput(Unit) {
+        val distance = 56.dp.toPx()
         awaitEachGesture {
             val first = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            var startSpan = 0f
             var fired = false
-            var pinching = false
+            var multi = false
             do {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
-                val down = event.changes.filter { it.pressed }
-                if (down.size >= 2) {
-                    pinching = true
-                    val span = distance(down[0].position, down[1].position)
-                    if (startSpan == 0f) startSpan = span.coerceAtLeast(1f)
-                    else if (!fired) {
-                        val ratio = span / startSpan
-                        if (ratio > 1.3f) { fired = true; onZoomIn(origin + (down[0].position + down[1].position) / 2f) }
-                        else if (ratio < 0.77f) { fired = true; onZoomOut() }
-                    }
-                    event.changes.forEach { it.consume() }
-                } else if (vertical && !pinching && !fired && down.size == 1) {
-                    val change = down[0]
-                    if (change.id == first.id) {
+                val pressed = event.changes.filter { it.pressed }
+                if (pressed.size > 1) multi = true
+                if (!fired && !multi) {
+                    val change = event.changes.firstOrNull { it.id == first.id }
+                    if (change != null) {
                         val d = change.position - first.position
                         // Mostly up or down, and far enough to be meant.
-                        if (kotlin.math.abs(d.y) > swipe && kotlin.math.abs(d.y) > 2f * kotlin.math.abs(d.x)) {
+                        if (abs(d.y) > distance && abs(d.y) > 2f * abs(d.x)) {
                             fired = true
-                            if (d.y > 0) onZoomIn(origin + first.position) else onZoomOut()
+                            if (d.y < 0) up() else down()
                         }
                     }
                 }
@@ -169,37 +143,13 @@ fun Modifier.viewSteps(onZoomIn: (start: Offset) -> Unit, onZoomOut: () -> Unit,
     })
 }
 
-private fun distance(a: Offset, b: Offset) = hypot(a.x - b.x, a.y - b.y)
-
+/** "+3", in the quiet colour, as the last line of a full day. */
 @Composable
-fun rememberViewSteps(onZoomIn: (start: Offset) -> Unit, onZoomOut: () -> Unit, vertical: Boolean): Modifier {
-    val zoomIn by rememberUpdatedState(onZoomIn)
-    val zoomOut by rememberUpdatedState(onZoomOut)
-    return remember(vertical) { Modifier.viewSteps({ zoomIn(it) }, { zoomOut() }, vertical) }
-}
-
-/**
- * Where each visible day sits on screen, so a gesture can tell which day it started on. Tiles
- * register themselves with [dayTarget]; the same day can be on two pages at once (a month's
- * leading days are the last month's trailing ones), so entries are kept per tile.
- */
-class DayTargets {
-    private val tiles = HashMap<Any, Pair<LocalDate, Rect>>()
-
-    fun put(tile: Any, day: LocalDate, bounds: Rect) { tiles[tile] = day to bounds }
-    fun remove(tile: Any) { tiles.remove(tile) }
-    fun at(point: Offset): LocalDate? = tiles.values.firstOrNull { it.second.contains(point) }?.first
-}
-
-val LocalDayTargets = staticCompositionLocalOf { DayTargets() }
-
-/** Registers this tile as [day] with the screen's [DayTargets]. */
-@Composable
-fun Modifier.dayTarget(day: LocalDate): Modifier {
-    val targets = LocalDayTargets.current
-    val tile = remember { Any() }
-    DisposableEffect(tile) { onDispose { targets.remove(tile) } }
-    return this.then(Modifier.onGloballyPositioned { targets.put(tile, day, it.boundsInRoot()) })
+fun MoreLabel(hidden: Int, style: TextStyle, modifier: Modifier = Modifier) {
+    Text(
+        "+$hidden", style = style, color = LocalCalColors.current.muted, maxLines = 1,
+        modifier = modifier.padding(start = 2.dp),
+    )
 }
 
 /**

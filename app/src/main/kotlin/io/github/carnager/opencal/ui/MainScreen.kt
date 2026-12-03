@@ -3,7 +3,14 @@ package io.github.carnager.opencal.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.launch
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -80,13 +87,10 @@ import io.github.carnager.opencal.data.weekNumber
 import io.github.carnager.opencal.data.weekStart
 import io.github.carnager.opencal.ui.common.CENTER_PAGE
 import io.github.carnager.opencal.ui.common.PAGE_COUNT
-import io.github.carnager.opencal.ui.common.rememberViewSteps
-import io.github.carnager.opencal.ui.common.DayTargets
-import io.github.carnager.opencal.ui.common.LocalDayTargets
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.geometry.Offset
 import io.github.carnager.opencal.ui.event.EditorTarget
+import io.github.carnager.opencal.ui.common.verticalSwipe
 import io.github.carnager.opencal.ui.event.EventEditor
+import io.github.carnager.opencal.ui.event.ImportDialog
 import io.github.carnager.opencal.ui.event.EventSheet
 import io.github.carnager.opencal.ui.screens.SearchScreen
 import io.github.carnager.opencal.ui.screens.SettingsScreen
@@ -130,6 +134,29 @@ fun MainScreen(vm: CalendarViewModel) {
     val monthState = rememberPagerState(monthPage(vm.selectedDate)) { PAGE_COUNT }
     val dayState = rememberPagerState(dayPage(vm.selectedDate)) { PAGE_COUNT }
 
+    // Up and down in the week view: a month on, sliding the weeks out and the new ones in.
+    val monthSlide = remember { Animatable(0f) }
+    val slideScope = rememberCoroutineScope()
+    var sliding by remember { mutableStateOf(false) }
+    fun jumpMonths(months: Long) {
+        if (sliding) return
+        sliding = true
+        slideScope.launch {
+            val dir = if (months > 0) 1f else -1f
+            try {
+                monthSlide.animateTo(-dir, tween(150, easing = FastOutLinearInEasing))
+                val target = vm.selectedDate.plusMonths(months)
+                vm.selectedDate = target
+                weekState.scrollToPage(weekPage(target))
+                monthSlide.snapTo(dir)
+                monthSlide.animateTo(0f, tween(260, easing = LinearOutSlowInEasing))
+            } finally {
+                monthSlide.snapTo(0f)
+                sliding = false
+            }
+        }
+    }
+
     FollowSelection(weekState, vm.selectedDate, ::weekPage) { page ->
         vm.selectedDate = vm.selectedDate.plusWeeks((page - weekPage(vm.selectedDate)).toLong())
     }
@@ -146,6 +173,9 @@ fun MainScreen(vm: CalendarViewModel) {
     }
     LaunchedEffect(vm.pendingNew) {
         vm.pendingNew?.let { editor = EditorTarget.New(it, null); vm.pendingNew = null }
+    }
+    LaunchedEffect(vm.pendingPrefill) {
+        vm.pendingPrefill?.let { sheet = null; overlay = null; editor = EditorTarget.Prefilled(it); vm.pendingPrefill = null }
     }
 
     val mode = vm.viewMode
@@ -166,9 +196,8 @@ fun MainScreen(vm: CalendarViewModel) {
         ViewMode.Agenda -> vm.selectedDate
     }
 
-    val dayTargets = remember { DayTargets() }
     // A Surface rather than a plain background, so icons get the theme's content colour.
-    CompositionLocalProvider(LocalDayTargets provides dayTargets) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { Box(Modifier.fillMaxSize()) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             TopBar(
                 mode = mode,
@@ -186,18 +215,6 @@ fun MainScreen(vm: CalendarViewModel) {
                 onView = vm::setView,
                 onSettings = { overlay = Overlay.Settings },
             )
-            val zoomIn = { start: Offset ->
-                // Into the day the gesture started on, when it started on one.
-                dayTargets.at(start)?.let { vm.selectedDate = it }
-                if (mode == ViewMode.Month) vm.setView(ViewMode.Week) else if (mode == ViewMode.Week) vm.setView(ViewMode.Day)
-                vm.updateSettings { it.copy(gestureHintSeen = true) }
-            }
-            val zoomOut = {
-                if (mode == ViewMode.Day) vm.setView(ViewMode.Week) else if (mode == ViewMode.Week) vm.setView(ViewMode.Month)
-                vm.updateSettings { it.copy(gestureHintSeen = true) }
-            }
-            // Month, week and day don't scroll up and down, so a vertical swipe is free to change the view.
-            val gestures = rememberViewSteps(zoomIn, zoomOut, vertical = mode != ViewMode.Agenda)
             AnimatedContent(
                 targetState = mode,
                 transitionSpec = {
@@ -207,29 +224,33 @@ fun MainScreen(vm: CalendarViewModel) {
                 },
                 modifier = Modifier
                     .weight(1f)
-                    .then(gestures)
+                    // Sideways turns the week; up and down a month, like scrolling a page.
+                    .verticalSwipe(
+                        enabled = mode == ViewMode.Week,
+                        onUp = { jumpMonths(1) },
+                        onDown = { jumpMonths(-1) },
+                    )
                     .then(if (settings.showViewBar) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars)),
                 label = "view",
             ) { m ->
                 val pad = PaddingValues(0.dp)
                 when (m) {
                     ViewMode.Month -> MonthPager(vm, settings, monthState, baseMonth, openDay, { newEvent(it, null) }, pad)
-                    ViewMode.Week -> WeekPager(vm, settings, weekState, baseWeek, openDay, { newEvent(it, null) }, { sheet = it }, pad)
+                    ViewMode.Week -> Box(
+                        // Clipped, so the sliding weeks don't pass over the top bar.
+                        Modifier.clipToBounds().graphicsLayer {
+                            val f = monthSlide.value
+                            translationY = f * size.height * 0.35f
+                            alpha = 1f - abs(f)
+                        }
+                    ) {
+                        WeekPager(vm, settings, weekState, baseWeek, openDay, { newEvent(it, null) }, { sheet = it }, pad)
+                    }
                     ViewMode.Day -> DayPager(vm, firstDay, dayState, baseDay, newEvent, { sheet = it }, pad)
                     ViewMode.Agenda -> AgendaList(vm, { sheet = it }, PaddingValues(bottom = 16.dp))
                 }
             }
             if (settings.showViewBar) ViewBar(mode, onSelect = vm::setView)
-        }
-
-        AnimatedVisibility(
-            visible = !settings.gestureHintSeen && (mode == ViewMode.Week || mode == ViewMode.Month) &&
-                editor == null && overlay == null && sheet == null,
-            enter = fadeIn() + slideInVertically { it / 2 },
-            exit = fadeOut() + slideOutVertically { it / 2 },
-            modifier = Modifier.align(Alignment.BottomCenter),
-        ) {
-            GestureHint(onDismiss = { vm.updateSettings { it.copy(gestureHintSeen = true) } })
         }
 
         sheet?.let { instance ->
@@ -269,7 +290,11 @@ fun MainScreen(vm: CalendarViewModel) {
                 null -> {}
             }
         }
-    } } }
+    } }
+
+    vm.pendingImport?.let { events ->
+        ImportDialog(vm, events, onDone = { vm.pendingImport = null })
+    }
 
     vm.pendingSubscribe?.let { initial ->
         SubscribeDialog(vm, initial, onDone = { vm.pendingSubscribe = null })
@@ -420,27 +445,6 @@ private fun ViewMenu(mode: ViewMode, onView: (ViewMode) -> Unit, onSettings: () 
                 leadingIcon = { Icon(Icons.Rounded.Settings, null) },
                 onClick = { open = false; onSettings() },
             )
-        }
-    }
-}
-
-/** Shown once, until the gestures have been seen or used. */
-@Composable
-private fun GestureHint(onDismiss: () -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.inverseSurface,
-        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-        shape = RoundedCornerShape(16.dp),
-        shadowElevation = 6.dp,
-        modifier = Modifier
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(16.dp),
-    ) {
-        Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.gesture_hint), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.got_it), color = MaterialTheme.colorScheme.inversePrimary)
-            }
         }
     }
 }

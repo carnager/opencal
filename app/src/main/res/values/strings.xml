@@ -31,6 +31,19 @@
     </plurals>
     <string name="jump">Go</string>
     <string name="cancel">Cancel</string>
+    <string name="share">Share</string>
+    <string name="import_action">Import</string>
+    <string name="import_no_calendar">There\'s no calendar to add events to yet. Create one in settings.</string>
+    <string name="import_unreadable">Couldn\'t read that calendar file.</string>
+    <string name="import_empty">That calendar file has no events.</string>
+    <plurals name="import_title">
+        <item quantity="one">Import %d event</item>
+        <item quantity="other">Import %d events</item>
+    </plurals>
+    <plurals name="import_done">
+        <item quantity="one">%d event added</item>
+        <item quantity="other">%d events added</item>
+    </plurals>
     <string name="ok">OK</string>
     <string name="back">Back</string>
     <string name="more_count">+%d more</string>
@@ -69,6 +82,7 @@
     <string name="save_failed">Couldn\'t save the event.</string>
     <string name="choose_calendar">Choose calendar</string>
     <string name="no_writable_calendar">There is no calendar yet that events can be written to.</string>
+    <string name="all_calendars_hidden">All calendars that events can be added to are hidden. Show one in settings.</string>
     <string name="create_local_calendar">Create local calendar</string>
     <string name="local_calendar_name">My calendar</string>
 
@@ -167,8 +181,6 @@
     <string name="widget_no_permission">Open OpenCal to allow calendar access.</string>
     <string name="widget_nothing_upcoming">Nothing coming up</string>
     <string name="change_view">Change view</string>
-    <string name="gesture_hint">Swipe down for more detail, up for the overview. Swipe sideways to leaf through time.</string>
-    <string name="got_it">Got it</string>
     <string name="show_view_bar">Show view bar at the bottom</string>
     <!-- Subscriptions -->
     <string name="section_subscriptions">Subscriptions</string>

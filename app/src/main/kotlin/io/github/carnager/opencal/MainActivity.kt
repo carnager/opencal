@@ -6,7 +6,11 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.net.Uri
 import android.os.Bundle
+import android.provider.CalendarContract
 import android.provider.Settings as AndroidSettings
+import io.github.carnager.opencal.data.Prefill
+import java.time.Instant
+import java.time.ZoneId
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -86,17 +90,7 @@ class MainActivity : ComponentActivity() {
     /** A tapped reminder brings its event along. */
     private fun openFrom(intent: Intent?) {
         intent ?: return
-        // A calendar feed: webcal:// or .ics links, or an address shared from another app.
-        when (intent.action) {
-            Intent.ACTION_VIEW -> intent.data?.takeIf { it.scheme in FEED_SCHEMES }?.let {
-                vm.pendingSubscribe = it.toString()
-                return
-            }
-            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)?.let { text ->
-                vm.pendingSubscribe = Subscriptions.findUrl(text) ?: text.trim()
-                return
-            }
-        }
+        if (openFromOtherApp(intent)) return
         val event = intent.getLongExtra(Reminders.EXTRA_EVENT, -1)
         if (event >= 0) vm.open(event, intent.getLongExtra(Reminders.EXTRA_BEGIN, 0))
         // From a widget: a day, the agenda, or a new event.
@@ -108,6 +102,51 @@ class MainActivity : ComponentActivity() {
         if (intent.hasExtra(Widgets.EXTRA_NEW_EVENT)) {
             vm.pendingNew = LocalDate.ofEpochDay(intent.getLongExtra(Widgets.EXTRA_NEW_EVENT, 0))
         }
+    }
+
+    /**
+     * What other apps ask a calendar app for: show an event or a date, add an event ("add to
+     * calendar"), open an .ics file, or subscribe to a feed. True when [intent] was one of these.
+     */
+    private fun openFromOtherApp(intent: Intent): Boolean {
+        val data = intent.data
+        val calendarPath = data?.takeIf { it.scheme == "content" && it.authority == CalendarContract.AUTHORITY }?.pathSegments
+        when (intent.action) {
+            Intent.ACTION_VIEW, Intent.ACTION_EDIT -> when {
+                // content://com.android.calendar/events/<id>, with the occurrence's start as an extra.
+                calendarPath?.size == 2 && calendarPath[0] == "events" -> {
+                    val id = calendarPath[1].toLongOrNull() ?: return false
+                    val begin = intent.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, 0L)
+                    vm.openEvent(id, begin.takeIf { it > 0 })
+                    return true
+                }
+                // content://com.android.calendar/time/<epoch millis>
+                calendarPath?.size == 2 && calendarPath[0] == "time" -> {
+                    val ms = calendarPath[1].toLongOrNull() ?: return false
+                    vm.selectedDate = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate()
+                    vm.setView(ViewMode.Day)
+                    return true
+                }
+                // EDIT on the events table without an id is how some apps ask for a new event.
+                intent.action == Intent.ACTION_EDIT -> { vm.pendingPrefill = Prefill.fromIntent(intent); return true }
+                // A calendar feed: webcal:// or a link to an .ics file.
+                data?.scheme in FEED_SCHEMES -> { vm.pendingSubscribe = data.toString(); return true }
+                // An .ics file, e.g. an invite attached to a mail.
+                data != null && calendarPath == null && (data.scheme == "content" || data.scheme == "file") -> { vm.openIcs(data); return true }
+            }
+            Intent.ACTION_INSERT -> { vm.pendingPrefill = Prefill.fromIntent(intent); return true }
+            Intent.ACTION_SEND -> {
+                @Suppress("DEPRECATION")
+                val stream = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+                if (stream != null && intent.type?.startsWith("text/plain") != true) { vm.openIcs(stream); return true }
+                // An address shared from another app.
+                intent.getStringExtra(Intent.EXTRA_TEXT)?.let { text ->
+                    vm.pendingSubscribe = Subscriptions.findUrl(text) ?: text.trim()
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     private fun notificationsAllowed() = Build.VERSION.SDK_INT < 33 ||

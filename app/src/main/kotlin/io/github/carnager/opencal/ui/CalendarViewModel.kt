@@ -3,6 +3,14 @@ package io.github.carnager.opencal.ui
 import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.widget.Toast
+import io.github.carnager.opencal.R
+import io.github.carnager.opencal.data.Prefill
+import io.github.carnager.opencal.subscribe.Ics
+import io.github.carnager.opencal.subscribe.IcsEvent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -277,6 +285,77 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A day to start a new event on, e.g. from a widget's +. */
     var pendingNew by mutableStateOf<LocalDate?>(null)
+
+    /** A new event with its details filled in, from another app or an .ics file; MainScreen opens the editor. */
+    var pendingPrefill by mutableStateOf<Prefill?>(null)
+
+    /** Several events from an .ics file, waiting for the user to pick a calendar. */
+    var pendingImport by mutableStateOf<List<IcsEvent>?>(null)
+
+    /**
+     * An .ics file someone opened or shared: one event goes to the editor to be checked and
+     * saved, several are offered for import. Changed occurrences of a series and cancelled
+     * events are left out, since they only make sense next to the calendar they came from.
+     */
+    fun openIcs(uri: Uri) {
+        viewModelScope.launch {
+            val ctx = getApplication<Application>()
+            val events = runCatching {
+                withContext(Dispatchers.IO) {
+                    val text = ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
+                    Ics.parse(text).events.filter { !it.cancelled && it.recurrenceId == null }
+                }
+            }.getOrNull()
+            when {
+                events == null -> toast(ctx.getString(R.string.import_unreadable))
+                events.isEmpty() -> toast(ctx.getString(R.string.import_empty))
+                events.size == 1 -> pendingPrefill = Prefill.fromIcs(events.single())
+                else -> pendingImport = events
+            }
+        }
+    }
+
+    /** Adds [events] to [calendarId] as they are; returns how many were added. */
+    suspend fun importEvents(events: List<IcsEvent>, calendarId: Long): Int {
+        var added = 0
+        for (e in events) {
+            val p = Prefill.fromIcs(e)
+            val draft = EventDraft(
+                calendarId = calendarId,
+                title = p.title,
+                location = p.location,
+                description = p.description,
+                allDay = p.allDay,
+                start = p.start,
+                end = p.end ?: p.start,
+                rrule = p.rrule,
+                reminders = p.reminders.orEmpty(),
+            )
+            if (runCatching { repo.insert(draft) }.getOrNull() != null) added++
+        }
+        events.minOfOrNull { it.start }?.let { first ->
+            selectedDate = Prefill.fromIcs(events.first { it.start == first }).start.toLocalDate()
+        }
+        return added
+    }
+
+    fun toast(text: String) = Toast.makeText(getApplication(), text, Toast.LENGTH_SHORT).show()
+
+    /**
+     * An event another app asked to show. Without the occurrence's start, its first one, unless
+     * it repeats: then the next one from today, so a birthday doesn't open in its first year.
+     */
+    fun openEvent(eventId: Long, begin: Long?) {
+        if (!hasPermission) return
+        if (begin != null && begin > 0) return open(eventId, begin)
+        viewModelScope.launch {
+            val d = details(eventId) ?: return@launch
+            if (d.rrule == null) return@launch open(eventId, d.dtStart)
+            val next = runCatching { repo.instances(today, today.plusYears(2), emptySet()) }.getOrDefault(emptyList())
+                .filter { it.eventId == eventId }.minByOrNull { it.begin }
+            open(eventId, next?.begin ?: d.dtStart)
+        }
+    }
 
     fun open(eventId: Long, begin: Long) {
         if (!hasPermission) return

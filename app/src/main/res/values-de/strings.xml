@@ -27,6 +27,19 @@
     </plurals>
     <string name="jump">Springen</string>
     <string name="cancel">Abbrechen</string>
+    <string name="share">Teilen</string>
+    <string name="import_action">Importieren</string>
+    <string name="import_no_calendar">Es gibt noch keinen Kalender, in den Termine kommen können. In den Einstellungen lässt sich einer anlegen.</string>
+    <string name="import_unreadable">Die Kalenderdatei ließ sich nicht lesen.</string>
+    <string name="import_empty">Die Kalenderdatei enthält keine Termine.</string>
+    <plurals name="import_title">
+        <item quantity="one">%d Termin importieren</item>
+        <item quantity="other">%d Termine importieren</item>
+    </plurals>
+    <plurals name="import_done">
+        <item quantity="one">%d Termin hinzugefügt</item>
+        <item quantity="other">%d Termine hinzugefügt</item>
+    </plurals>
     <string name="ok">OK</string>
     <string name="back">Zurück</string>
     <string name="more_count">+%d weitere</string>
@@ -63,6 +76,7 @@
     <string name="save_failed">Speichern hat nicht geklappt.</string>
     <string name="choose_calendar">Kalender wählen</string>
     <string name="no_writable_calendar">Es gibt noch keinen Kalender, in den Termine geschrieben werden können.</string>
+    <string name="all_calendars_hidden">Alle Kalender, in die Termine kommen können, sind ausgeblendet. In den Einstellungen lässt sich einer einblenden.</string>
     <string name="create_local_calendar">Lokalen Kalender anlegen</string>
     <string name="local_calendar_name">Mein Kalender</string>
 
@@ -155,8 +169,6 @@
     <string name="widget_no_permission">OpenCal öffnen und Kalenderzugriff erlauben.</string>
     <string name="widget_nothing_upcoming">Nichts geplant</string>
     <string name="change_view">Ansicht wechseln</string>
-    <string name="gesture_hint">Nach unten wischen zeigt mehr Details, nach oben den Überblick. Seitlich wischen blättert durch die Zeit.</string>
-    <string name="got_it">Verstanden</string>
     <string name="show_view_bar">Ansichtsleiste unten anzeigen</string>
     <string name="section_subscriptions">Abonnements</string>
     <string name="no_subscriptions">Kalender aus dem Netz abonnieren – Feiertage, Ferien, Spielpläne, geteilte Kalender. Sie aktualisieren sich von selbst.</string>

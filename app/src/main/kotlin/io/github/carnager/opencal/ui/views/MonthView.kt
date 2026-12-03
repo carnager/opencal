@@ -39,7 +39,6 @@ import io.github.carnager.opencal.ui.common.CENTER_PAGE
 import io.github.carnager.opencal.ui.common.EventLine
 import io.github.carnager.opencal.ui.common.FitColumn
 import io.github.carnager.opencal.ui.common.MoreLabel
-import io.github.carnager.opencal.ui.common.dayTarget
 import io.github.carnager.opencal.ui.theme.LocalCalColors
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -166,7 +165,6 @@ private fun MonthCell(
     val weekend = day.dayOfWeek == DayOfWeek.SATURDAY || day.dayOfWeek == DayOfWeek.SUNDAY
     Column(
         modifier
-            .dayTarget(day)
             .background(
                 when {
                     isToday -> cal.tileToday

@@ -38,7 +38,6 @@ data class Settings(
     val reminderNotifications: Boolean = true,
     /** The gestures do the switching; the bar is for those who prefer to tap. */
     val showViewBar: Boolean = false,
-    val gestureHintSeen: Boolean = false,
 ) {
     val firstDayOfWeek: DayOfWeek
         get() = firstDayOfWeekOverride ?: WeekFields.of(Locale.getDefault()).firstDayOfWeek
@@ -66,7 +65,6 @@ class SettingsStore(context: Context) {
             putString("lastView", next.lastView.name)
             putBoolean("reminderNotifications", next.reminderNotifications)
             putBoolean("showViewBar", next.showViewBar)
-            putBoolean("gestureHintSeen", next.gestureHintSeen)
         }.apply()
     }
 
@@ -85,7 +83,6 @@ class SettingsStore(context: Context) {
             lastView = enumOr(prefs.getString("lastView", null), d.lastView),
             reminderNotifications = prefs.getBoolean("reminderNotifications", d.reminderNotifications),
             showViewBar = prefs.getBoolean("showViewBar", d.showViewBar),
-            gestureHintSeen = prefs.getBoolean("gestureHintSeen", d.gestureHintSeen),
         )
     }
 
