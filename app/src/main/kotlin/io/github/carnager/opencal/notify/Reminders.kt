@@ -163,7 +163,8 @@ object Reminders {
         val at = System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L
         val pi = action(context, ACTION_SNOOZED, alert, notificationId(alert))
         // Inexact alarms can come up to several minutes late, which a snooze shouldn't.
-        if (alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        // Before Android 12 exact alarms need no permission, and there's no call to ask.
+        if (android.os.Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
     }
 
