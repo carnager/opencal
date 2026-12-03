@@ -1,7 +1,23 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// Release signing: ~/.local/android/release-keys/opencal.properties (or the
+// file named by OPENCAL_ANDROID_SIGNING_PROPERTIES), or the same keys as
+// environment variables. Without them, release builds use the debug key.
+val releaseSigningProperties = Properties()
+val releaseSigningPropertiesFile = file(
+    System.getenv("OPENCAL_ANDROID_SIGNING_PROPERTIES")
+        ?: "${System.getProperty("user.home")}/.local/android/release-keys/opencal.properties"
+)
+if (releaseSigningPropertiesFile.isFile) {
+    releaseSigningPropertiesFile.inputStream().use(releaseSigningProperties::load)
+}
+
+fun signingValue(name: String): String? = System.getenv(name) ?: releaseSigningProperties.getProperty(name)
 
 android {
     namespace = "io.github.carnager.opencal"
@@ -14,8 +30,17 @@ android {
         applicationId = "io.github.carnager.opencal"
         minSdk = 30
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+    }
+
+    signingConfigs {
+        create("release") {
+            signingValue("OPENCAL_ANDROID_STORE_FILE")?.let { storeFile = file(it) }
+            storePassword = signingValue("OPENCAL_ANDROID_STORE_PASSWORD")
+            keyAlias = signingValue("OPENCAL_ANDROID_KEY_ALIAS")
+            keyPassword = signingValue("OPENCAL_ANDROID_KEY_PASSWORD")
+        }
     }
 
     buildTypes {
@@ -23,8 +48,11 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Until a release key exists, release builds are signed with the debug key.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (signingValue("OPENCAL_ANDROID_STORE_FILE") != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
