@@ -59,4 +59,10 @@ Subscribed feeds avoid the same traps: every event gets its UID as `_sync_id`, s
 occurrences (`EXDATE`) and changed ones (`RECURRENCE-ID`) are written as exceptions of their series.
 See `subscribe/Subscriptions.kt`.
 
+## License
+
+OpenCal is free software: you can redistribute it and/or modify it under the terms of the GNU
+General Public License as published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version. See `LICENSE`.
+
 Manrope is licensed under the SIL Open Font License (see `MANROPE-LICENSE.txt`).
